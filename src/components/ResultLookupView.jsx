@@ -46,6 +46,7 @@ import {
 } from '../data/ipuEngine';
 import { AnimatedNumber } from './ui/AnimatedNumber.jsx';
 import { ShareCardModal } from './ui/ShareCardModal.jsx';
+import { PrintMarksheetModal } from './ui/PrintMarksheetModal.jsx';
 
 const NEXT_GRADE_THRESHOLDS = [
   { min: 90, grade: 'O' },
@@ -94,6 +95,7 @@ export function ResultLookupView({
   const [simulatedTotals, setSimulatedTotals] = useState({});
   const [expandedRowKey, setExpandedRowKey] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
 
   const activeRanked = useMemo(
     () =>
@@ -530,8 +532,8 @@ export function ResultLookupView({
 
             <button
               type="button"
-              onClick={() => window.print()}
-              className="flex h-8 items-center justify-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-bg)] text-[11px] font-medium text-[var(--t-text-secondary)] whitespace-nowrap transition-colors hover:text-[var(--t-text)]"
+              onClick={() => setPrintOpen(true)}
+              className="flex h-8 items-center justify-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-bg)] text-[11px] font-medium text-[var(--t-text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
             >
               <Printer className="h-3 w-3" aria-hidden="true" />
               <span>Print</span>
@@ -1400,6 +1402,15 @@ export function ResultLookupView({
         }}
         activeTheme={activeTheme}
         totalRanked={rankedStudents.length}
+      />
+
+      <PrintMarksheetModal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        student={effectiveStudent}
+        defaultSemester={
+          selectedSemester === 'all' ? 'ALL' : Number(selectedSemester)
+        }
       />
     </div>
   );

@@ -224,12 +224,51 @@ input[type="range"].sim-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
+#marksheet-print-portal {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
-    color: #111111 !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   .no-print {
     display: none !important;
   }
+
+  body.has-marksheet-portal #root {
+    display: none !important;
+  }
+
+  body.has-marksheet-portal #marksheet-print-portal {
+    display: block !important;
+  }
+
+  .marksheet-page {
+    min-height: 268mm;
+    width: 100%;
+    padding: 4mm 2mm;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .marksheet-page-break {
+    page-break-after: always;
+    break-after: page;
+  }
 }
+
