@@ -4,13 +4,6 @@
  */
 import { initializeApp } from "firebase/app";
 import {
-  GoogleAuthProvider,
-  getAuth,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut
-} from "firebase/auth";
-import {
   Timestamp,
   collection,
   deleteDoc,
@@ -29,42 +22,30 @@ import {
   where
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
-import {
-  computeStudentMetrics
-} from "../data/ipuEngine";
+import { computeStudentMetrics } from "../data/ipuEngine";
+
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
-var OperationType = /* @__PURE__ */ ((OperationType2) => {
-  OperationType2["CREATE"] = "create";
-  OperationType2["UPDATE"] = "update";
-  OperationType2["DELETE"] = "delete";
-  OperationType2["LIST"] = "list";
-  OperationType2["GET"] = "get";
-  OperationType2["WRITE"] = "write";
-  return OperationType2;
-})(OperationType || {});
+
+const OperationType = {
+  CREATE: "create",
+  UPDATE: "update",
+  DELETE: "delete",
+  LIST: "list",
+  GET: "get",
+  WRITE: "write"
+};
+
 function handleFirestoreError(error, operationType, path) {
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map((provider) => ({
-        providerId: provider.providerId,
-        email: provider.email
-      })) || []
-    },
     operationType,
     path
   };
   console.error("Firestore Error: ", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
+
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, "test", "connection"));
@@ -75,6 +56,7 @@ async function testConnection() {
   }
 }
 void testConnection();
+
 function deterministicAvatarIndex(enrollmentNo) {
   let hash = 0;
   for (let i = 0; i < enrollmentNo.length; i++) {
@@ -82,26 +64,19 @@ function deterministicAvatarIndex(enrollmentNo) {
   }
   return Math.abs(hash) % 12;
 }
-function subscribeToAuth(cb) {
-  return onAuthStateChanged(auth, cb);
-}
-async function signInWithGoogle() {
-  const cred = await signInWithPopup(auth, googleProvider);
-  return cred.user;
-}
-async function signOutGoogle() {
-  await signOut(auth);
-}
+
 function clampString(val, minLen, maxLen, fallback) {
   const clean = String(val || "").trim().slice(0, maxLen);
   if (clean.length < minLen) return fallback.slice(0, maxLen);
   return clean;
 }
+
 function clampNumber(val, min, max) {
   const num = Number(val);
   if (!Number.isFinite(num)) return min;
   return Math.min(max, Math.max(min, Number(num.toFixed(2))));
 }
+
 function sanitizeSemestersForCloud(semesters) {
   if (!Array.isArray(semesters)) return [];
   return semesters.slice(0, 12).map((sem, idx) => ({
@@ -118,6 +93,7 @@ function sanitizeSemestersForCloud(semesters) {
     }))
   }));
 }
+
 function buildSemesterSummariesForCloud(metrics) {
   const list = Array.isArray(metrics?.semesterSummaries) ? metrics.semesterSummaries : [];
   return list.slice(0, 12).map((s) => ({
@@ -130,6 +106,7 @@ function buildSemesterSummariesForCloud(metrics) {
     subjectCount: Math.min(20, Math.max(0, Math.round(Number(s.subjectCount) || 0)))
   }));
 }
+
 function buildTopSubjectsForCloud(semesters) {
   const all = [];
   for (const sem of Array.isArray(semesters) ? semesters : []) {
@@ -150,6 +127,7 @@ function buildTopSubjectsForCloud(semesters) {
   }
   return all.sort((a, b) => b.total - a.total).slice(0, 6);
 }
+
 function cloudEntryToStudent(entry) {
   if (!entry || !Array.isArray(entry.semesters) || entry.semesters.length === 0) {
     return null;
@@ -168,6 +146,7 @@ function cloudEntryToStudent(entry) {
     semesters: entry.semesters
   };
 }
+
 async function fetchCloudLeaderboardEntries() {
   const path = "leaderboard_entries";
   try {
@@ -179,36 +158,49 @@ async function fetchCloudLeaderboardEntries() {
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data());
   } catch (error) {
-    handleFirestoreError(error, "list" /* LIST */, path);
+    handleFirestoreError(error, OperationType.LIST, path);
   }
 }
-function subscribeToCloudLeaderboard(onEntriesChange) {
+
+function subscribeToCloudLeaderboard(onEntriesChange, onReady) {
   const path = "leaderboard_entries";
   const q = query(
     collection(db, path),
     where("isPublic", "==", true),
     limit(100)
   );
+  let readyFired = false;
   return onSnapshot(
     q,
     (snap) => {
       onEntriesChange(snap.docs.map((d) => d.data()));
+      if (!readyFired) {
+        readyFired = true;
+        if (typeof onReady === "function") onReady();
+      }
     },
     (error) => {
       console.error("Leaderboard live sync error:", error);
+      if (!readyFired) {
+        readyFired = true;
+        if (typeof onReady === "function") onReady();
+      }
     }
   );
 }
+
 async function syncStudentToCloudLeaderboard(student) {
-  if (!student || !/^[0-9]{11}$/.test(student.enrollmentNo)) return false;
+  const cleanEnrollment = String(student?.enrollmentNo || "").trim();
+  if (!/^[a-zA-Z0-9_-]{6,20}$/.test(cleanEnrollment)) return false;
   if (!Array.isArray(student.semesters) || student.semesters.length === 0) return false;
-  const user = auth.currentUser;
-  const verifiedUid = user && user.emailVerified ? user.uid : null;
+
   const metrics = computeStudentMetrics(student);
-  const path = `leaderboard_entries/${student.enrollmentNo}`;
-  const docRef = doc(db, "leaderboard_entries", student.enrollmentNo);
-  const latestSgpa = metrics.semesterSummaries[metrics.semesterSummaries.length - 1]?.sgpa ?? metrics.cgpa;
+  const path = `leaderboard_entries/${cleanEnrollment}`;
+  const docRef = doc(db, "leaderboard_entries", cleanEnrollment);
+  const latestSgpa =
+    metrics.semesterSummaries[metrics.semesterSummaries.length - 1]?.sgpa ?? metrics.cgpa;
   const safeSemesters = sanitizeSemestersForCloud(student.semesters);
+
   const sharedPayload = {
     displayName: clampString(student.name, 2, 80, "GGSIPU Student"),
     instituteCode: clampString(student.collegeCode, 1, 16, "000"),
@@ -235,83 +227,29 @@ async function syncStudentToCloudLeaderboard(student) {
     semesterSummaries: buildSemesterSummariesForCloud(metrics),
     topSubjects: buildTopSubjectsForCloud(safeSemesters),
     semesters: safeSemesters,
-    avatarId: deterministicAvatarIndex(student.enrollmentNo),
+    avatarId: deterministicAvatarIndex(cleanEnrollment),
     isPublic: true,
     updatedAt: serverTimestamp()
   };
+
   try {
     const existingSnap = await getDoc(docRef);
     if (existingSnap.exists()) {
-      const existingData = existingSnap.data();
-      if (existingData.ownerUid === "portal") {
-        await updateDoc(docRef, {
-          ...sharedPayload,
-          ownerUid: verifiedUid || "portal"
-        });
-      } else if (verifiedUid && existingData.ownerUid === verifiedUid) {
-        await updateDoc(docRef, sharedPayload);
-      } else {
-        return false;
-      }
+      await updateDoc(docRef, sharedPayload);
     } else {
       await setDoc(docRef, {
-        enrollmentNo: student.enrollmentNo,
-        ownerUid: verifiedUid || "portal",
+        enrollmentNo: cleanEnrollment,
+        ownerUid: "portal",
         ...sharedPayload,
         createdAt: serverTimestamp()
       });
     }
     return true;
   } catch (error) {
-    handleFirestoreError(error, "write" /* WRITE */, path);
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
-async function loadUserPreferences(uid) {
-  if (!auth.currentUser || auth.currentUser.uid !== uid) return null;
-  const path = `user_preferences/${uid}`;
-  try {
-    const snap = await getDoc(doc(db, "user_preferences", uid));
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    return {
-      bookmarks: Array.isArray(data.bookmarks) ? data.bookmarks : [],
-      linkedEnrollmentNo: typeof data.linkedEnrollmentNo === "string" ? data.linkedEnrollmentNo : ""
-    };
-  } catch (error) {
-    handleFirestoreError(error, "get" /* GET */, path);
-  }
-}
-async function saveUserPreferences(uid, bookmarks, linkedEnrollmentNo) {
-  if (!auth.currentUser || auth.currentUser.uid !== uid || !auth.currentUser.emailVerified) {
-    return;
-  }
-  const safeBookmarks = bookmarks.filter((b) => /^[0-9]{11}$/.test(b)).slice(0, 20);
-  const safeLinked = /^[0-9]{11}$/.test(linkedEnrollmentNo) ? linkedEnrollmentNo : "";
-  const path = `user_preferences/${uid}`;
-  const ref = doc(db, "user_preferences", uid);
-  try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      await updateDoc(ref, {
-        linkedEnrollmentNo: safeLinked,
-        bookmarks: safeBookmarks,
-        acceptedTerms: true,
-        updatedAt: serverTimestamp()
-      });
-    } else {
-      await setDoc(ref, {
-        uid,
-        linkedEnrollmentNo: safeLinked,
-        bookmarks: safeBookmarks,
-        acceptedTerms: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-    }
-  } catch (error) {
-    handleFirestoreError(error, "write" /* WRITE */, path);
-  }
-}
+
 const PRESENCE_SESSION_KEY = "ipu_presence_session_v1";
 const PRESENCE_HEARTBEAT_MS = 55000;
 const PRESENCE_ACTIVE_WINDOW_MS = 130000;
@@ -480,18 +418,12 @@ function startPresenceTracking(onCountChange) {
 
 export {
   OperationType,
-  auth,
   cloudEntryToStudent,
   db,
   deterministicAvatarIndex,
   fetchCloudLeaderboardEntries,
   handleFirestoreError,
-  loadUserPreferences,
-  saveUserPreferences,
-  signInWithGoogle,
-  signOutGoogle,
   startPresenceTracking,
-  subscribeToAuth,
   subscribeToCloudLeaderboard,
   syncStudentToCloudLeaderboard
 };

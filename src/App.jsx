@@ -18,12 +18,7 @@ import {
 import {
   cloudEntryToStudent,
   fetchCloudLeaderboardEntries,
-  loadUserPreferences,
-  saveUserPreferences,
-  signInWithGoogle,
-  signOutGoogle,
   startPresenceTracking,
-  subscribeToAuth,
   subscribeToCloudLeaderboard,
   syncStudentToCloudLeaderboard,
 } from './lib/firebase';
@@ -37,10 +32,21 @@ import { CommandPalette } from './components/ui/CommandPalette.jsx';
 import { ErrorBoundary } from './components/ui/ErrorBoundary.jsx';
 import { OfflineIndicator } from './components/ui/OfflineIndicator.jsx';
 
-const STORAGE_STUDENTS_KEY = 'ipu_result_finder_students_v2';
-const STORAGE_BOOKMARKS_KEY = 'ipu_result_finder_bookmarks_v1';
-const STORAGE_RECENT_KEY = 'ipu_result_finder_recent_v1';
+const STORAGE_STUDENTS_KEY = 'ipu_result_finder_students_v3';
+const STORAGE_BOOKMARKS_KEY = 'ipu_result_finder_bookmarks_v2';
+const STORAGE_RECENT_KEY = 'ipu_result_finder_recent_v2';
 const STORAGE_THEME_KEY = 'ipu_result_finder_theme_v5';
+
+// Purge legacy cached user records from earlier sessions
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem('ipu_result_finder_students_v2');
+    window.localStorage.removeItem('ipu_result_finder_bookmarks_v1');
+    window.localStorage.removeItem('ipu_result_finder_recent_v1');
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 function safeJsonParse(raw, fallback) {
   try {
@@ -109,8 +115,8 @@ export function App() {
   });
 
   const [cloudEntries, setCloudEntries] = useState([]);
-  const [firebaseUser, setFirebaseUser] = useState(null);
-  const [authBusy, setAuthBusy] = useState(false);
+  const [cloudLoaded, setCloudLoaded] = useState(false);
+  const syncedOnceRef = useRef(new Set());
   const [onlineCount, setOnlineCount] = useState(1);
   const [commandOpen, setCommandOpen] = useState(false);
   const [legalModal, setLegalModal] = useState(null);
@@ -188,47 +194,36 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const unsub = subscribeToCloudLeaderboard(setCloudEntries);
+    const unsub = subscribeToCloudLeaderboard(setCloudEntries, () =>
+      setCloudLoaded(true)
+    );
     return () => unsub();
   }, []);
+
+  // Automatically backfill locally saved students that aren't in the cloud leaderboard yet
+  useEffect(() => {
+    if (!cloudLoaded || students.length === 0) return;
+    const cloudMap = new Map(cloudEntries.map((c) => [c.enrollmentNo, c]));
+    const toSync = students.filter((s) => {
+      if (!s?.enrollmentNo || syncedOnceRef.current.has(s.enrollmentNo)) {
+        return false;
+      }
+      const existing = cloudMap.get(s.enrollmentNo);
+      return !existing || !Array.isArray(existing.semesters) || existing.semesters.length === 0;
+    });
+    if (toSync.length === 0) return;
+
+    for (const student of toSync.slice(0, 5)) {
+      syncedOnceRef.current.add(student.enrollmentNo);
+      void syncStudentToCloudLeaderboard(student).catch((err) => {
+        console.warn('Auto leaderboard sync failed:', err);
+      });
+    }
+  }, [cloudLoaded, students, cloudEntries]);
 
   useEffect(() => {
     return startPresenceTracking(setOnlineCount);
   }, []);
-
-  useEffect(() => {
-    const unsub = subscribeToAuth((user) => {
-      setFirebaseUser(user);
-      if (user) {
-        void loadUserPreferences(user.uid)
-          .then((prefs) => {
-            if (!prefs) return;
-            if (prefs.bookmarks?.length) {
-              setBookmarks((prev) =>
-                Array.from(new Set([...prev, ...prefs.bookmarks]))
-              );
-            }
-            if (prefs.linkedEnrollmentNo) {
-              setSelectedEnrollment((prev) => prev || prefs.linkedEnrollmentNo);
-            }
-          })
-          .catch(() => {});
-      }
-    });
-    return () => unsub();
-  }, []);
-
-  useEffect(() => {
-    if (!firebaseUser) return;
-    const timer = setTimeout(() => {
-      void saveUserPreferences(
-        firebaseUser.uid,
-        bookmarks,
-        selectedEnrollment
-      ).catch(() => {});
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [firebaseUser, bookmarks, selectedEnrollment]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -300,10 +295,11 @@ export function App() {
       recordRecent(normalized.enrollmentNo);
       setActiveTab('result');
       try {
+        syncedOnceRef.current.add(normalized.enrollmentNo);
         const synced = await syncStudentToCloudLeaderboard(normalized);
         if (synced) void refreshCloudLeaderboard();
-      } catch {
-        // Non-blocking sync
+      } catch (err) {
+        console.warn('Leaderboard sync failed:', err);
       }
     },
     [recordRecent, refreshCloudLeaderboard]
@@ -333,30 +329,6 @@ export function App() {
     );
   }, []);
 
-  const handleSignInGoogle = async () => {
-    setAuthBusy(true);
-    try {
-      const user = await signInWithGoogle();
-      if (user && currentStudent) {
-        const synced = await syncStudentToCloudLeaderboard(currentStudent);
-        if (synced) await refreshCloudLeaderboard();
-      }
-    } catch {
-      // User dismissed popup or blocked
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleSignOutGoogle = async () => {
-    setAuthBusy(true);
-    try {
-      await signOutGoogle();
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
   const handleOpenResource = useCallback((target) => {
     setResourceDeepLink(target);
     setActiveTab('resources');
@@ -377,10 +349,6 @@ export function App() {
           activeTheme={activeTheme}
           onSelectTheme={setThemeId}
           onToggleDarkMode={handleToggleDarkMode}
-          firebaseUser={firebaseUser}
-          authBusy={authBusy}
-          onSignInGoogle={handleSignInGoogle}
-          onSignOutGoogle={handleSignOutGoogle}
           onOpenCommandPalette={() => setCommandOpen(true)}
           onlineCount={onlineCount}
         />

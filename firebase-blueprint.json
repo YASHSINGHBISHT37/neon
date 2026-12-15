@@ -7,10 +7,10 @@
       "properties": {
         "enrollmentNo": {
           "type": "string",
-          "minLength": 11,
-          "maxLength": 11,
-          "pattern": "^[0-9]{11}$",
-          "description": "11-digit GGSIPU enrollment number (also document ID)."
+          "minLength": 6,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "GGSIPU enrollment number (also document ID)."
         },
         "displayName": {
           "type": "string",
@@ -94,7 +94,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "description": "Firebase Auth UID of the verified user who synced this entry, or 'portal' for automatic GGSIPU portal sync."
+          "description": "Source marker ('portal' for automatic GGSIPU portal sync)."
         },
         "isPublic": {
           "type": "boolean",
@@ -127,51 +127,6 @@
         "avatarId",
         "ownerUid",
         "isPublic",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "UserPreference": {
-      "title": "UserPreference",
-      "description": "Private per-user saved enrollment bookmarks and linked enrollment ID.",
-      "type": "object",
-      "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "description": "Owner Firebase Auth UID."
-        },
-        "linkedEnrollmentNo": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 11,
-          "description": "Optional linked 11-digit GGSIPU enrollment number."
-        },
-        "bookmarks": {
-          "type": "array",
-          "description": "Up to 20 bookmarked 11-digit enrollment numbers."
-        },
-        "acceptedTerms": {
-          "type": "boolean",
-          "description": "Whether the user accepted Terms & Privacy Policy."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server update timestamp."
-        }
-      },
-      "required": [
-        "uid",
-        "linkedEnrollmentNo",
-        "bookmarks",
-        "acceptedTerms",
         "createdAt",
         "updatedAt"
       ]
@@ -209,10 +164,6 @@
     "/leaderboard_entries/{enrollmentNo}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Shared public GGSIPU student leaderboard synced automatically whenever any student logs in."
-    },
-    "/user_preferences/{uid}": {
-      "schema": { "$ref": "#/entities/UserPreference" },
-      "description": "Private user bookmarks, linked enrollment, and legal consent state."
     },
     "/active_presence/{sessionId}": {
       "schema": { "$ref": "#/entities/ActivePresence" },

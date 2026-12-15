@@ -9,9 +9,7 @@ import {
   BarChart3,
   BookOpen,
   Check,
-  Cloud,
   Compass,
-  LogOut,
   Moon,
   Palette,
   Search,
@@ -34,10 +32,6 @@ export function TopNav({
   activeTheme,
   onSelectTheme,
   onToggleDarkMode,
-  firebaseUser,
-  authBusy,
-  onSignInGoogle,
-  onSignOutGoogle,
   onOpenCommandPalette,
   onlineCount = 1,
 }) {
@@ -246,38 +240,6 @@ export function TopNav({
 
             {/* PWA Install Button (auto-hides in standalone mode) */}
             <PWAInstallButton />
-
-            {/* Cloud Sync Pill */}
-            {firebaseUser ? (
-              <button
-                type="button"
-                onClick={onSignOutGoogle}
-                disabled={authBusy}
-                title={`Signed in as ${firebaseUser.email} — Click to sign out`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)]/80 pr-2.5 pl-1 text-[12px] font-medium text-[var(--t-masthead)] transition-colors hover:bg-[var(--t-surface-hover)] active:scale-[0.97]"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--t-masthead)] text-[10px] font-bold text-[var(--t-bg)]">
-                  {(firebaseUser.displayName || 'U')[0].toUpperCase()}
-                </span>
-                <span className="hidden max-w-[70px] truncate lg:inline">
-                  {firebaseUser.displayName?.split(' ')[0] || 'Synced'}
-                </span>
-                <LogOut
-                  className="h-3 w-3 text-[var(--t-text-muted)]"
-                  aria-hidden="true"
-                />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onSignInGoogle}
-                disabled={authBusy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-masthead)] px-3.5 text-[12px] font-semibold text-[var(--t-bg)] whitespace-nowrap transition-opacity hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
-              >
-                <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{authBusy ? 'Syncing…' : 'Sync'}</span>
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -348,28 +310,6 @@ export function TopNav({
             </button>
 
             <PWAInstallButton compact />
-
-            {firebaseUser ? (
-              <button
-                type="button"
-                onClick={onSignOutGoogle}
-                disabled={authBusy}
-                aria-label="Sign out of Google Sync"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-accent-soft)] text-[var(--t-accent)] active:scale-[0.94]"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onSignInGoogle}
-                disabled={authBusy}
-                aria-label="Sign in with Google"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-masthead)] text-[var(--t-bg)] active:scale-[0.94]"
-              >
-                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
           </div>
         </div>
       </header>
