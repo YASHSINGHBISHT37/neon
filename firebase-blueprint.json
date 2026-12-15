@@ -2,7 +2,7 @@
   "entities": {
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
-      "description": "Public academic summary published automatically when a GGSIPU student logs in and fetches their result. Contains zero private PII (no password, email, or phone).",
+      "description": "Public academic record published automatically whenever any GGSIPU student logs in and fetches their result. Contains academic details only (never passwords, emails, or phone numbers).",
       "type": "object",
       "properties": {
         "enrollmentNo": {
@@ -30,6 +30,12 @@
           "maxLength": 32,
           "description": "Short institute label (e.g., MAIT, USICT, IITM)."
         },
+        "instituteName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Full GGSIPU affiliated institute name."
+        },
         "programCode": {
           "type": "string",
           "minLength": 1,
@@ -46,7 +52,7 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 16,
-          "description": "Admission cohort span (e.g., 2022–2026)."
+          "description": "Admission cohort year or span (e.g., 2024)."
         },
         "cgpa": {
           "type": "number",
@@ -68,6 +74,18 @@
           "type": "number",
           "description": "Number of declared semesters included."
         },
+        "semesterSummaries": {
+          "type": "array",
+          "description": "Up to 12 semester summary records (semester, sgpa, percentage, earnedCredits, totalCredits, subjectCount)."
+        },
+        "topSubjects": {
+          "type": "array",
+          "description": "Up to 6 highest-scoring subjects for quick leaderboard inspection."
+        },
+        "semesters": {
+          "type": "array",
+          "description": "Up to 12 declared semesters with sanitized subject-wise internal/external marks and credits for full leaderboard profile inspection."
+        },
         "avatarId": {
           "type": "number",
           "description": "Deterministic illustrated avatar index (0 to 11)."
@@ -76,7 +94,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "description": "Firebase Auth UID of the verified user who published this entry."
+          "description": "Firebase Auth UID of the verified user who synced this entry, or 'portal' for automatic GGSIPU portal sync."
         },
         "isPublic": {
           "type": "boolean",
@@ -190,7 +208,7 @@
   "firestore": {
     "/leaderboard_entries/{enrollmentNo}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
-      "description": "Shared public GGSIPU student leaderboard synced automatically after login."
+      "description": "Shared public GGSIPU student leaderboard synced automatically whenever any student logs in."
     },
     "/user_preferences/{uid}": {
       "schema": { "$ref": "#/entities/UserPreference" },

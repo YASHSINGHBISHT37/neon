@@ -16,6 +16,7 @@ import {
   getThemeEdition,
 } from './lib/themes';
 import {
+  cloudEntryToStudent,
   fetchCloudLeaderboardEntries,
   loadUserPreferences,
   saveUserPreferences,
@@ -23,6 +24,7 @@ import {
   signOutGoogle,
   startPresenceTracking,
   subscribeToAuth,
+  subscribeToCloudLeaderboard,
   syncStudentToCloudLeaderboard,
 } from './lib/firebase';
 import { MobileLiquidDock, TopNav } from './components/layout/TopNav.jsx';
@@ -186,8 +188,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void refreshCloudLeaderboard();
-  }, [refreshCloudLeaderboard]);
+    const unsub = subscribeToCloudLeaderboard(setCloudEntries);
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     return startPresenceTracking(setOnlineCount);
@@ -271,11 +274,22 @@ export function App() {
 
   const handleSelectStudent = useCallback(
     (enrollmentNo) => {
+      if (!students.some((s) => s.enrollmentNo === enrollmentNo)) {
+        const cloudMatch = cloudEntries.find(
+          (c) => c.enrollmentNo === enrollmentNo
+        );
+        const hydrated = cloudEntryToStudent(cloudMatch);
+        if (hydrated) {
+          setStudents((prev) =>
+            mergeStudents(prev, [normalizeStudentCredits(hydrated)])
+          );
+        }
+      }
       setSelectedEnrollment(enrollmentNo);
       recordRecent(enrollmentNo);
       setActiveTab('result');
     },
-    [recordRecent]
+    [students, cloudEntries, recordRecent]
   );
 
   const handleStudentFetched = useCallback(
@@ -303,6 +317,10 @@ export function App() {
       setSelectedEnrollment(normalized[0].enrollmentNo);
       recordRecent(normalized[0].enrollmentNo);
       setActiveTab('result');
+      // Auto-sync imported transcripts to the shared leaderboard
+      for (const student of normalized.slice(0, 5)) {
+        void syncStudentToCloudLeaderboard(student).catch(() => {});
+      }
     },
     [recordRecent]
   );
@@ -510,10 +528,13 @@ export function App() {
                         . Passwords are never stored or logged.
                       </p>
                       <p>
-                        Parsed semester records stay in your browser&apos;s local
-                        storage. Only when you sign in with Google Cloud Sync is
-                        your public summary (name, institute, CGPA, and credits)
-                        synced to the cohort leaderboard.
+                        When you fetch a result via the portal or upload a
+                        transcript, your academic details (name, enrollment
+                        number, institute, programme, semester marks, SGPA, and
+                        CGPA) are synced automatically to the shared cohort
+                        leaderboard so peers can view rankings and compare
+                        progress. Passwords and personal credentials are never
+                        stored or shared.
                       </p>
                     </>
                   )}

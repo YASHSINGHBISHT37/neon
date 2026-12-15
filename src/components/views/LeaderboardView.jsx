@@ -25,6 +25,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import {
+  computeStudentMetrics,
+  normalizeStudentCredits,
+} from '../../data/ipuEngine';
+import { cloudEntryToStudent } from '../../lib/firebase';
 
 function getInitials(name) {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -53,10 +58,21 @@ export function LeaderboardView({
     const map = new Map();
 
     for (const c of cloudEntries) {
+      const reconstructed = cloudEntryToStudent(c);
+      const normalized = reconstructed
+        ? normalizeStudentCredits(reconstructed)
+        : null;
+      const metrics = normalized ? computeStudentMetrics(normalized) : null;
+      const fullRanked =
+        normalized && metrics
+          ? { student: normalized, metrics, rank: 0 }
+          : null;
+
       map.set(c.enrollmentNo, {
         enrollmentNo: c.enrollmentNo,
         name: c.displayName,
         instituteShort: c.instituteShort,
+        instituteName: c.instituteName || c.instituteShort,
         instituteCode: c.instituteCode,
         programName: c.programName,
         programCode: c.programCode,
@@ -66,7 +82,12 @@ export function LeaderboardView({
         percentage: c.percentage,
         totalCredits: c.totalCredits,
         semesterCount: c.semesterCount,
-        source: 'cloud-summary',
+        semesterSummaries:
+          metrics?.semesterSummaries ||
+          (Array.isArray(c.semesterSummaries) ? c.semesterSummaries : []),
+        topSubjects: Array.isArray(c.topSubjects) ? c.topSubjects : [],
+        source: fullRanked ? 'cloud-full' : 'cloud-summary',
+        fullRanked,
       });
     }
 
@@ -79,6 +100,7 @@ export function LeaderboardView({
         enrollmentNo: s.enrollmentNo,
         name: s.name,
         instituteShort: s.collegeShort,
+        instituteName: s.collegeName || s.collegeShort,
         instituteCode: s.collegeCode,
         programName: s.programmeShort || s.programmeName,
         programCode: s.programmeCode,
@@ -88,6 +110,8 @@ export function LeaderboardView({
         percentage: r.metrics.ipuPercentage,
         totalCredits: r.metrics.earnedCredits,
         semesterCount: s.semesters.length,
+        semesterSummaries: r.metrics.semesterSummaries,
+        topSubjects: [],
         source: 'local-full',
         fullRanked: r,
       });
@@ -141,7 +165,9 @@ export function LeaderboardView({
       (e) => e.enrollmentNo === activeProfileId
     );
     const entry = entries[idx];
-    let topSubjects = [];
+    let topSubjects = Array.isArray(entry.topSubjects)
+      ? entry.topSubjects.slice(0, 5)
+      : [];
     if (entry.fullRanked) {
       const allSubs = [];
       for (const sem of entry.fullRanked.student.semesters) {
@@ -153,7 +179,7 @@ export function LeaderboardView({
           });
         }
       }
-      topSubjects = allSubs.sort((a, b) => b.total - a.total).slice(0, 3);
+      topSubjects = allSubs.sort((a, b) => b.total - a.total).slice(0, 5);
     }
     return {
       entry,
@@ -214,26 +240,18 @@ export function LeaderboardView({
     entries.find((e) => e.enrollmentNo !== compareLeft?.enrollmentNo);
 
   const compareCurveData = useMemo(() => {
-    if (!compareLeft?.fullRanked || !compareRight?.fullRanked) return [];
+    const leftSems = compareLeft?.semesterSummaries || [];
+    const rightSems = compareRight?.semesterSummaries || [];
+    if (leftSems.length === 0 || rightSems.length === 0) return [];
     const semSet = new Set();
-    compareLeft.fullRanked.metrics.semesterSummaries.forEach((s) =>
-      semSet.add(s.semester)
-    );
-    compareRight.fullRanked.metrics.semesterSummaries.forEach((s) =>
-      semSet.add(s.semester)
-    );
+    leftSems.forEach((s) => semSet.add(s.semester));
+    rightSems.forEach((s) => semSet.add(s.semester));
     return Array.from(semSet)
       .sort((a, b) => a - b)
       .map((sem) => ({
         sem: `Sem ${sem}`,
-        left:
-          compareLeft.fullRanked?.metrics.semesterSummaries.find(
-            (s) => s.semester === sem
-          )?.sgpa ?? null,
-        right:
-          compareRight.fullRanked?.metrics.semesterSummaries.find(
-            (s) => s.semester === sem
-          )?.sgpa ?? null,
+        left: leftSems.find((s) => s.semester === sem)?.sgpa ?? null,
+        right: rightSems.find((s) => s.semester === sem)?.sgpa ?? null,
       }));
   }, [compareLeft, compareRight]);
 
@@ -625,6 +643,13 @@ export function LeaderboardView({
                       {activeProfile.entry.programName} · Batch{' '}
                       {activeProfile.entry.batch}
                     </p>
+                    {activeProfile.entry.instituteName &&
+                      activeProfile.entry.instituteName !==
+                        activeProfile.entry.instituteShort && (
+                        <p className="mt-0.5 text-[11px] text-[var(--t-text-muted)]">
+                          {activeProfile.entry.instituteName}
+                        </p>
+                      )}
                     <p className="mt-0.5 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
                       {activeProfile.entry.enrollmentNo}
                     </p>
@@ -655,10 +680,9 @@ export function LeaderboardView({
                   ))}
                 </div>
 
-                {activeProfile.entry.fullRanked &&
-                  activeProfile.entry.fullRanked.metrics.semesterSummaries.length >
-                    0 && (
-                    <div className="mt-6 rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
+                {activeProfile.entry.semesterSummaries?.length > 0 && (
+                  <div className="mt-6 space-y-3">
+                    <div className="rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
                       <div className="flex items-center justify-between">
                         <p className="text-[13px] font-semibold text-[var(--t-masthead)]">
                           Semester SGPA Trajectory
@@ -670,7 +694,7 @@ export function LeaderboardView({
                       <div className="mt-3 h-[170px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart
-                            data={activeProfile.entry.fullRanked.metrics.semesterSummaries.map(
+                            data={activeProfile.entry.semesterSummaries.map(
                               (s) => ({
                                 sem: `Sem ${s.semester}`,
                                 sgpa: s.sgpa,
@@ -707,7 +731,29 @@ export function LeaderboardView({
                         </ResponsiveContainer>
                       </div>
                     </div>
-                  )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {activeProfile.entry.semesterSummaries.map((s) => (
+                        <div
+                          key={s.semester}
+                          className="flex items-center justify-between rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] px-3.5 py-2.5"
+                        >
+                          <div>
+                            <p className="text-[12px] font-semibold text-[var(--t-masthead)]">
+                              Sem {s.semester}
+                            </p>
+                            <p className="font-mono text-[10.5px] text-[var(--t-text-muted)] tabular-nums">
+                              {Number(s.percentage ?? 0).toFixed(1)}% · {s.earnedCredits} cr
+                            </p>
+                          </div>
+                          <span className="font-mono text-[14px] font-bold text-[var(--t-accent)] tabular-nums">
+                            {Number(s.sgpa ?? 0).toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {activeProfile.topSubjects.length > 0 && (
                   <div className="mt-6">

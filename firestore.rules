@@ -40,7 +40,7 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == uid;
     }
 
-    // Validation Blueprint: LeaderboardEntry
+    // Validation Blueprint: LeaderboardEntry (zero private PII, strictly bounded arrays & strings)
     function isValidLeaderboardEntry(data, enrollmentNo) {
       return data.keys().hasAll([
           'enrollmentNo', 'displayName', 'instituteCode', 'instituteShort',
@@ -50,9 +50,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'enrollmentNo', 'displayName', 'instituteCode', 'instituteShort',
-          'programCode', 'programName', 'batch', 'cgpa', 'latestSgpa',
-          'percentage', 'totalCredits', 'semesterCount', 'avatarId',
-          'ownerUid', 'isPublic', 'createdAt', 'updatedAt'
+          'instituteName', 'programCode', 'programName', 'batch',
+          'cgpa', 'latestSgpa', 'percentage', 'totalCredits', 'semesterCount',
+          'semesterSummaries', 'topSubjects', 'semesters',
+          'avatarId', 'ownerUid', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && data.enrollmentNo is string
         && data.enrollmentNo == enrollmentNo
@@ -66,6 +67,7 @@ service cloud.firestore {
         && data.instituteShort is string
         && data.instituteShort.size() >= 2
         && data.instituteShort.size() <= 32
+        && (!('instituteName' in data) || (data.instituteName is string && data.instituteName.size() >= 2 && data.instituteName.size() <= 160))
         && data.programCode is string
         && data.programCode.size() >= 1
         && data.programCode.size() <= 16
@@ -90,6 +92,21 @@ service cloud.firestore {
         && data.semesterCount is number
         && data.semesterCount >= 1
         && data.semesterCount <= 12
+        && (!('semesterSummaries' in data) || (
+          data.semesterSummaries is list
+          && data.semesterSummaries.size() <= 12
+          && (data.semesterSummaries.size() == 0 || data.semesterSummaries[0] is map)
+        ))
+        && (!('topSubjects' in data) || (
+          data.topSubjects is list
+          && data.topSubjects.size() <= 6
+          && (data.topSubjects.size() == 0 || data.topSubjects[0] is map)
+        ))
+        && (!('semesters' in data) || (
+          data.semesters is list
+          && data.semesters.size() <= 12
+          && (data.semesters.size() == 0 || data.semesters[0] is map)
+        ))
         && data.avatarId is number
         && data.avatarId >= 0
         && data.avatarId <= 11
@@ -97,6 +114,7 @@ service cloud.firestore {
         && data.ownerUid.size() >= 1
         && data.ownerUid.size() <= 128
         && data.isPublic is bool
+        && data.isPublic == true
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -137,34 +155,57 @@ service cloud.firestore {
         && data.lastSeen is timestamp;
     }
 
-    // Collection 1: Public Academic Leaderboard Entries (Zero PII)
+    // Collection 1: Public Academic Leaderboard Entries (Zero PII, auto-synced on GGSIPU portal login)
     match /leaderboard_entries/{enrollmentNo} {
       allow get: if isValidEnrollmentId(enrollmentNo)
         && (existing().isPublic == true || isOwner(existing().ownerUid));
 
       allow list: if existing().isPublic == true;
 
-      allow create: if isVerifiedUser()
-        && isValidEnrollmentId(enrollmentNo)
+      allow create: if isValidEnrollmentId(enrollmentNo)
         && isValidLeaderboardEntry(incoming(), enrollmentNo)
-        && incoming().ownerUid == request.auth.uid
+        && (
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid)
+          || (!isSignedIn() && incoming().ownerUid == 'portal')
+          || (isSignedIn() && !isVerifiedUser() && incoming().ownerUid == 'portal')
+        )
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
-        && isValidEnrollmentId(enrollmentNo)
+      allow update: if isValidEnrollmentId(enrollmentNo)
         && isValidLeaderboardEntry(incoming(), enrollmentNo)
-        && isOwner(existing().ownerUid)
-        && incoming().ownerUid == existing().ownerUid
         && incoming().enrollmentNo == existing().enrollmentNo
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'instituteCode', 'instituteShort',
-          'programCode', 'programName', 'batch', 'cgpa', 'latestSgpa',
-          'percentage', 'totalCredits', 'semesterCount', 'avatarId',
-          'isPublic', 'updatedAt'
-        ]);
+        && (
+          // Action 1: Verified owner refreshes their own claimed entry
+          (
+            isOwner(existing().ownerUid)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'instituteCode', 'instituteShort', 'instituteName',
+              'programCode', 'programName', 'batch', 'cgpa', 'latestSgpa',
+              'percentage', 'totalCredits', 'semesterCount',
+              'semesterSummaries', 'topSubjects', 'semesters',
+              'avatarId', 'isPublic', 'updatedAt'
+            ])
+          )
+          // Action 2: Portal-published entry refreshed automatically on re-login or claimed by verified user
+          || (
+            existing().ownerUid == 'portal'
+            && (
+              incoming().ownerUid == 'portal'
+              || (isVerifiedUser() && incoming().ownerUid == request.auth.uid)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'instituteCode', 'instituteShort', 'instituteName',
+              'programCode', 'programName', 'batch', 'cgpa', 'latestSgpa',
+              'percentage', 'totalCredits', 'semesterCount',
+              'semesterSummaries', 'topSubjects', 'semesters',
+              'avatarId', 'ownerUid', 'isPublic', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if isVerifiedUser()
         && isValidEnrollmentId(enrollmentNo)
