@@ -44,6 +44,7 @@ import {
   exportMarksheetCSV,
   getGGSIPUGrade,
 } from '../data/ipuEngine';
+import { formatCollegeWithCode } from '../data/ipuColleges';
 import { AnimatedNumber } from './ui/AnimatedNumber.jsx';
 import { ShareCardModal } from './ui/ShareCardModal.jsx';
 import { PrintMarksheetModal } from './ui/PrintMarksheetModal.jsx';
@@ -403,7 +404,9 @@ export function ResultLookupView({
                 {student.enrollmentNo}
               </span>
               <span aria-hidden="true">·</span>
-              <span>{student.collegeShort}</span>
+              <span>
+                {formatCollegeWithCode(student.collegeShort, student.collegeCode)}
+              </span>
               <span aria-hidden="true">·</span>
               <span>{student.programmeShort || student.programmeName}</span>
               <span aria-hidden="true">·</span>

@@ -334,6 +334,22 @@ export function App() {
     setActiveTab('resources');
   }, []);
 
+  const handleLogout = useCallback(() => {
+    setStudents([]);
+    setSelectedEnrollment('');
+    setBookmarks([]);
+    setRecentEnrollments([]);
+    syncedOnceRef.current.clear();
+    try {
+      window.localStorage.removeItem(STORAGE_STUDENTS_KEY);
+      window.localStorage.removeItem(STORAGE_BOOKMARKS_KEY);
+      window.localStorage.removeItem(STORAGE_RECENT_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+    setActiveTab('login');
+  }, []);
+
   const totalIndexedStudents = useMemo(() => {
     const ids = new Set(students.map((s) => s.enrollmentNo));
     for (const c of cloudEntries) ids.add(c.enrollmentNo);
@@ -351,6 +367,8 @@ export function App() {
           onToggleDarkMode={handleToggleDarkMode}
           onOpenCommandPalette={() => setCommandOpen(true)}
           onlineCount={onlineCount}
+          isLoggedIn={students.length > 0}
+          onLogout={handleLogout}
         />
 
         <main className="flex-1 pt-[62px] md:pt-[84px]">
@@ -374,6 +392,7 @@ export function App() {
               recentEnrollments={recentEnrollments}
               onImportStudent={handleStudentFetched}
               onOpenLogin={() => setActiveTab('login')}
+              onLogout={handleLogout}
               onOpenResourceForSubject={handleOpenResource}
               activeTheme={activeTheme}
             />

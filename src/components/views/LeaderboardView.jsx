@@ -9,9 +9,11 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   BarChart3,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Globe,
+  GraduationCap,
   Search,
   Trophy,
   X,
@@ -29,6 +31,7 @@ import {
   computeStudentMetrics,
   normalizeStudentCredits,
 } from '../../data/ipuEngine';
+import { resolveCollegeInfo } from '../../data/ipuColleges';
 import { cloudEntryToStudent } from '../../lib/firebase';
 
 function getInitials(name) {
@@ -49,6 +52,7 @@ export function LeaderboardView({
   const [searchQuery, setSearchQuery] = useState('');
   const [metricMode, setMetricMode] = useState('cgpa');
   const [selectedInstitute, setSelectedInstitute] = useState('ALL');
+  const [selectedSemester, setSelectedSemester] = useState('ALL');
   const [activeProfileId, setActiveProfileId] = useState(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareLeftId, setCompareLeftId] = useState('');
@@ -68,12 +72,20 @@ export function LeaderboardView({
           ? { student: normalized, metrics, rank: 0 }
           : null;
 
+      const collegeInfo = resolveCollegeInfo({
+        collegeCode: c.instituteCode,
+        enrollmentNo: c.enrollmentNo,
+        collegeShort: c.instituteShort,
+        collegeName: c.instituteName,
+      });
+
       map.set(c.enrollmentNo, {
         enrollmentNo: c.enrollmentNo,
         name: c.displayName,
-        instituteShort: c.instituteShort,
-        instituteName: c.instituteName || c.instituteShort,
-        instituteCode: c.instituteCode,
+        instituteShort: collegeInfo.short,
+        instituteDisplay: collegeInfo.displayWithCode,
+        instituteName: collegeInfo.name,
+        instituteCode: collegeInfo.code,
         programName: c.programName,
         programCode: c.programCode,
         batch: c.batch,
@@ -93,15 +105,22 @@ export function LeaderboardView({
 
     for (const r of rankedStudents) {
       const s = r.student;
+      const collegeInfo = resolveCollegeInfo({
+        collegeCode: s.collegeCode,
+        enrollmentNo: s.enrollmentNo,
+        collegeShort: s.collegeShort,
+        collegeName: s.collegeName,
+      });
       const latestSgpa =
         r.metrics.semesterSummaries[r.metrics.semesterSummaries.length - 1]
           ?.sgpa ?? r.metrics.cgpa;
       map.set(s.enrollmentNo, {
         enrollmentNo: s.enrollmentNo,
         name: s.name,
-        instituteShort: s.collegeShort,
-        instituteName: s.collegeName || s.collegeShort,
-        instituteCode: s.collegeCode,
+        instituteShort: collegeInfo.short,
+        instituteDisplay: collegeInfo.displayWithCode,
+        instituteName: collegeInfo.name,
+        instituteCode: collegeInfo.code,
         programName: s.programmeShort || s.programmeName,
         programCode: s.programmeCode,
         batch: String(s.batchYear),
@@ -125,37 +144,154 @@ export function LeaderboardView({
     });
   }, [rankedStudents, cloudEntries, metricMode]);
 
+  // Auto-discover every college present on the leaderboard with live student counts
   const institutes = useMemo(() => {
-    const set = new Set();
-    entries.forEach((e) => set.add(e.instituteShort));
-    return ['ALL', ...Array.from(set).sort()];
+    const counts = new Map();
+    for (const e of entries) {
+      const key = (e.instituteDisplay || e.instituteShort || 'GGSIPU').trim();
+      const prev = counts.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        counts.set(key, {
+          key,
+          short: e.instituteShort,
+          code: e.instituteCode,
+          fullName: e.instituteName || key,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(counts.values()).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.key.localeCompare(b.key);
+    });
   }, [entries]);
+
+  // Auto-discover every declared semester (scoped to selected college if chosen)
+  const availableSemesters = useMemo(() => {
+    const counts = new Map();
+    for (const e of entries) {
+      if (
+        selectedInstitute !== 'ALL' &&
+        (e.instituteDisplay || e.instituteShort || '').trim() !== selectedInstitute
+      ) {
+        continue;
+      }
+      const seen = new Set();
+      for (const s of e.semesterSummaries || []) {
+        const semNum = Number(s?.semester);
+        if (semNum >= 1 && semNum <= 12 && !seen.has(semNum)) {
+          seen.add(semNum);
+          counts.set(semNum, (counts.get(semNum) || 0) + 1);
+        }
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([semester, count]) => ({ semester, count }))
+      .sort((a, b) => a.semester - b.semester);
+  }, [entries, selectedInstitute]);
+
+  // Reset selected semester if it no longer exists under the chosen college
+  useEffect(() => {
+    if (selectedSemester === 'ALL') return;
+    if (!availableSemesters.some((s) => s.semester === selectedSemester)) {
+      setSelectedSemester('ALL');
+    }
+  }, [availableSemesters, selectedSemester]);
+
+  const getEntryDisplayMetrics = (entry) => {
+    if (selectedSemester !== 'ALL') {
+      const semMatch = (entry.semesterSummaries || []).find(
+        (s) => Number(s?.semester) === selectedSemester
+      );
+      if (semMatch) {
+        return {
+          score: Number(semMatch.sgpa ?? 0),
+          percentage: Number(semMatch.percentage ?? entry.percentage ?? 0),
+          label: `Sem ${selectedSemester} SGPA`,
+          semSummary: semMatch,
+        };
+      }
+    }
+    return {
+      score: metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa,
+      percentage: entry.percentage,
+      label: metricMode === 'cgpa' ? 'CGPA' : 'Latest SGPA',
+      semSummary: null,
+    };
+  };
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return entries.filter((entry) => {
+    const semQueryMatch = q.match(/^(?:sem(?:ester)?\s*)(\d{1,2})$/i);
+    const semQueryNum = semQueryMatch ? Number(semQueryMatch[1]) : null;
+
+    const list = entries.filter((entry) => {
       if (
         selectedInstitute !== 'ALL' &&
-        entry.instituteShort !== selectedInstitute
+        (entry.instituteDisplay || entry.instituteShort || '').trim() !==
+          selectedInstitute
       ) {
         return false;
       }
+      if (selectedSemester !== 'ALL') {
+        const hasSem = (entry.semesterSummaries || []).some(
+          (s) => Number(s?.semester) === selectedSemester
+        );
+        if (!hasSem) return false;
+      }
       if (!q) return true;
+      if (semQueryNum !== null) {
+        return (entry.semesterSummaries || []).some(
+          (s) => Number(s?.semester) === semQueryNum
+        );
+      }
+      const semText = (entry.semesterSummaries || [])
+        .map((s) => `sem ${s.semester} semester ${s.semester}`)
+        .join(' ');
       return (
         entry.name.toLowerCase().includes(q) ||
-        entry.enrollmentNo.includes(q) ||
-        entry.instituteShort.toLowerCase().includes(q) ||
-        entry.programName.toLowerCase().includes(q)
+        entry.enrollmentNo.toLowerCase().includes(q) ||
+        (entry.instituteDisplay || '').toLowerCase().includes(q) ||
+        (entry.instituteShort || '').toLowerCase().includes(q) ||
+        (entry.instituteName || '').toLowerCase().includes(q) ||
+        (entry.instituteCode || '').toLowerCase().includes(q) ||
+        (entry.programName || '').toLowerCase().includes(q) ||
+        String(entry.batch || '').toLowerCase().includes(q) ||
+        semText.includes(q)
       );
     });
-  }, [entries, searchQuery, selectedInstitute]);
+
+    if (selectedSemester !== 'ALL') {
+      return [...list].sort((a, b) => {
+        const aSem = (a.semesterSummaries || []).find(
+          (s) => Number(s?.semester) === selectedSemester
+        );
+        const bSem = (b.semesterSummaries || []).find(
+          (s) => Number(s?.semester) === selectedSemester
+        );
+        const aSgpa = Number(aSem?.sgpa ?? 0);
+        const bSgpa = Number(bSem?.sgpa ?? 0);
+        if (bSgpa !== aSgpa) return bSgpa - aSgpa;
+        return Number(bSem?.percentage ?? 0) - Number(aSem?.percentage ?? 0);
+      });
+    }
+
+    return list;
+  }, [entries, searchQuery, selectedInstitute, selectedSemester]);
 
   const podium = useMemo(() => {
-    if (searchQuery.trim() || selectedInstitute !== 'ALL' || entries.length < 3) {
+    if (searchQuery.trim() || filteredEntries.length < 3) {
       return [];
     }
-    return entries.slice(0, 3);
-  }, [entries, searchQuery, selectedInstitute]);
+    return filteredEntries.slice(0, 3);
+  }, [filteredEntries, searchQuery]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    selectedInstitute !== 'ALL' ||
+    selectedSemester !== 'ALL';
 
   const activeProfile = useMemo(() => {
     if (!activeProfileId) return null;
@@ -184,6 +320,7 @@ export function LeaderboardView({
     return {
       entry,
       rank: idx + 1,
+      filteredRank: filteredIdx >= 0 ? filteredIdx + 1 : idx + 1,
       filteredIdx,
       topSubjects,
     };
@@ -277,35 +414,54 @@ export function LeaderboardView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="ios-liquid-glass inline-flex rounded-full p-1">
-            <button
-              type="button"
-              onClick={() => setMetricMode('cgpa')}
-              className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                metricMode === 'cgpa'
-                  ? 'ios-liquid-pill text-[var(--t-masthead)]'
-                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
-              }`}
-            >
-              CGPA
-            </button>
-            <button
-              type="button"
-              onClick={() => setMetricMode('latestSgpa')}
-              className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                metricMode === 'latestSgpa'
-                  ? 'ios-liquid-pill text-[var(--t-masthead)]'
-                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
-              }`}
-            >
-              Latest SGPA
-            </button>
-          </div>
+          {selectedSemester !== 'ALL' ? (
+            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 text-[12px] font-semibold text-[var(--t-accent)]">
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ranked by Sem {selectedSemester} SGPA</span>
+              <button
+                type="button"
+                onClick={() => setSelectedSemester('ALL')}
+                aria-label="Clear semester filter"
+                className="ml-0.5 rounded-full p-0.5 text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-masthead)]"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="inline-flex rounded-[12px] border border-[var(--t-border)] bg-[var(--t-surface-alt)] p-1">
+              <button
+                type="button"
+                onClick={() => setMetricMode('cgpa')}
+                className={`rounded-[9px] px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-all ${
+                  metricMode === 'cgpa'
+                    ? 'bg-[var(--t-surface)] text-[var(--t-masthead)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                }`}
+              >
+                CGPA
+              </button>
+              <button
+                type="button"
+                onClick={() => setMetricMode('latestSgpa')}
+                className={`rounded-[9px] px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-all ${
+                  metricMode === 'latestSgpa'
+                    ? 'bg-[var(--t-surface)] text-[var(--t-masthead)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                }`}
+              >
+                Latest SGPA
+              </button>
+            </div>
+          )}
 
           {entries.length >= 2 && (
             <button
               type="button"
-              onClick={() => handleOpenCompareFor(entries[0].enrollmentNo)}
+              onClick={() =>
+                handleOpenCompareFor(
+                  (filteredEntries[0] || entries[0]).enrollmentNo
+                )
+              }
               className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-4 text-[12px] font-semibold whitespace-nowrap"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -315,11 +471,11 @@ export function LeaderboardView({
         </div>
       </section>
 
-      {/* Top 3 Performers Cards */}
+      {/* Top 3 Performers Cards (adapts dynamically to active College & Semester filter) */}
       {podium.length === 3 && (
         <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {podium.map((entry, idx) => {
-            const score = metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa;
+            const { score, percentage } = getEntryDisplayMetrics(entry);
             const isLeader = idx === 0;
             return (
               <button
@@ -334,10 +490,12 @@ export function LeaderboardView({
                       isLeader ? 'text-[var(--t-accent)]' : 'text-[var(--t-text-muted)]'
                     }`}
                   >
-                    Rank #{idx + 1}
+                    {selectedSemester !== 'ALL'
+                      ? `Sem ${selectedSemester} #${idx + 1}`
+                      : `Rank #${idx + 1}`}
                   </span>
                   <span className="truncate text-[var(--t-text-muted)]">
-                    {entry.instituteShort} · {entry.programName}
+                    {entry.instituteDisplay} · {entry.programName}
                   </span>
                 </div>
 
@@ -347,7 +505,7 @@ export function LeaderboardView({
                       {entry.name}
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
-                      {entry.enrollmentNo} · {entry.percentage.toFixed(1)}%
+                      {entry.enrollmentNo} · {percentage.toFixed(1)}%
                     </p>
                   </div>
                   <span className="shrink-0 font-display text-[28px] leading-none font-bold tracking-[-0.03em] text-[var(--t-masthead)] tabular-nums">
@@ -362,46 +520,179 @@ export function LeaderboardView({
 
       {/* Main Directory Card */}
       <section className="pro-card overflow-hidden">
-        {/* Search & Filter Bar */}
-        <div className="flex flex-col justify-between gap-3 border-b border-[var(--t-border)] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="relative w-full max-w-md">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student name, enrollment number, or institute…"
-              aria-label="Search leaderboard"
-              className="pro-input h-9 w-full pr-3 pl-9 text-[13px] placeholder-[var(--t-text-muted)]"
-            />
+        {/* Search & Dynamic College + Semester Filter Controls */}
+        <div className="space-y-3 border-b border-[var(--t-border)] px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student, enrollment, college, branch, or sem (e.g. Sem 3)…"
+                aria-label="Search leaderboard"
+                className="pro-input h-9 w-full pr-3 pl-9 text-[13px] placeholder-[var(--t-text-muted)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              {/* Auto-discovering College Dropdown */}
+              <div className="relative sm:w-[190px]">
+                <Building2
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
+                  aria-hidden="true"
+                />
+                <select
+                  value={selectedInstitute}
+                  onChange={(e) => setSelectedInstitute(e.target.value)}
+                  aria-label="Filter by college"
+                  className="pro-input h-9 w-full cursor-pointer appearance-none pr-7 pl-8 text-[12.5px] font-medium text-[var(--t-masthead)]"
+                >
+                  <option value="ALL">
+                    All Colleges ({entries.length})
+                  </option>
+                  {institutes.map((inst) => (
+                    <option key={inst.key} value={inst.key}>
+                      {inst.key} ({inst.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Auto-discovering Semester Dropdown */}
+              <div className="relative sm:w-[170px]">
+                <GraduationCap
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
+                  aria-hidden="true"
+                />
+                <select
+                  value={selectedSemester === 'ALL' ? 'ALL' : String(selectedSemester)}
+                  onChange={(e) =>
+                    setSelectedSemester(
+                      e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+                    )
+                  }
+                  aria-label="Filter by semester"
+                  className="pro-input h-9 w-full cursor-pointer appearance-none pr-7 pl-8 text-[12.5px] font-medium text-[var(--t-masthead)]"
+                >
+                  <option value="ALL">All Semesters</option>
+                  {availableSemesters.map((s) => (
+                    <option key={s.semester} value={String(s.semester)}>
+                      Semester {s.semester} ({s.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--t-text-muted)]">
-            {institutes.length > 2 &&
-              institutes.map((inst) => {
-                const active = selectedInstitute === inst;
-                return (
+          {/* Quick-tap College & Semester Filter Pills (auto-updates live as new colleges/sems join) */}
+          {entries.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {institutes.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInstitute('ALL')}
+                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all active:scale-[0.96] ${
+                        selectedInstitute === 'ALL'
+                          ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
+                          : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                      }`}
+                    >
+                      All Colleges
+                    </button>
+                    {institutes.map((inst) => {
+                      const active = selectedInstitute === inst.key;
+                      return (
+                        <button
+                          key={inst.key}
+                          type="button"
+                          title={inst.fullName}
+                          onClick={() => setSelectedInstitute(inst.key)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all active:scale-[0.96] ${
+                            active
+                              ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
+                              : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                          }`}
+                        >
+                          <span>{inst.key}</span>
+                          <span
+                            className={`font-mono text-[10px] tabular-nums ${
+                              active ? 'opacity-75' : 'text-[var(--t-text-muted)]'
+                            }`}
+                          >
+                            {inst.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+
+                {availableSemesters.length > 0 && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="mx-1 hidden h-4 w-px bg-[var(--t-border)] sm:inline-block"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSemester('ALL')}
+                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all active:scale-[0.96] ${
+                        selectedSemester === 'ALL'
+                          ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
+                          : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                      }`}
+                    >
+                      All Sems
+                    </button>
+                    {availableSemesters.map((s) => {
+                      const active = selectedSemester === s.semester;
+                      return (
+                        <button
+                          key={s.semester}
+                          type="button"
+                          onClick={() => setSelectedSemester(s.semester)}
+                          className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all active:scale-[0.96] ${
+                            active
+                              ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
+                              : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                          }`}
+                        >
+                          Sem {s.semester}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 text-[11.5px]">
+                {hasActiveFilters && (
                   <button
-                    key={inst}
                     type="button"
-                    onClick={() => setSelectedInstitute(inst)}
-                    className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-all active:scale-[0.96] ${
-                      active
-                        ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                        : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
-                    }`}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedInstitute('ALL');
+                      setSelectedSemester('ALL');
+                    }}
+                    className="font-semibold text-[var(--t-accent)] hover:underline"
                   >
-                    {inst}
+                    Reset
                   </button>
-                );
-              })}
-            <span className="ml-1 font-mono text-[11px] tabular-nums">
-              {filteredEntries.length} {filteredEntries.length === 1 ? 'student' : 'students'}
-            </span>
-          </div>
+                )}
+                <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                  {filteredEntries.length}{' '}
+                  {filteredEntries.length === 1 ? 'student' : 'students'}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Rows */}
@@ -428,13 +719,15 @@ export function LeaderboardView({
         ) : filteredEntries.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <p className="text-[14px] font-medium text-[var(--t-text)]">
-              No students match “{searchQuery}”.
+              No students match the selected filters
+              {searchQuery.trim() ? ` (“${searchQuery.trim()}”)` : ''}.
             </p>
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setSelectedInstitute('ALL');
+                setSelectedSemester('ALL');
               }}
               className="mt-2 text-[13px] font-semibold text-[var(--t-accent)] hover:underline"
             >
@@ -444,10 +737,14 @@ export function LeaderboardView({
         ) : (
           <div className="divide-y divide-[var(--t-border)]">
             {filteredEntries.map((entry, idx) => {
-              const globalRank =
-                entries.findIndex((e) => e.enrollmentNo === entry.enrollmentNo) + 1;
+              const displayRank =
+                selectedInstitute !== 'ALL' || selectedSemester !== 'ALL'
+                  ? idx + 1
+                  : entries.findIndex(
+                      (e) => e.enrollmentNo === entry.enrollmentNo
+                    ) + 1;
               const isCurrentUser = currentUserEnrollment === entry.enrollmentNo;
-              const score = metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa;
+              const { score, percentage } = getEntryDisplayMetrics(entry);
               const barWidth = Math.max(8, Math.min(100, (score / 10) * 100));
 
               return (
@@ -472,12 +769,12 @@ export function LeaderboardView({
                   <div className="flex min-w-0 items-center gap-3.5">
                     <span
                       className={`w-9 shrink-0 font-mono text-[13px] font-bold tabular-nums ${
-                        globalRank <= 3
+                        displayRank <= 3
                           ? 'text-[var(--t-accent)]'
                           : 'text-[var(--t-text-muted)]'
                       }`}
                     >
-                      #{String(globalRank).padStart(2, '0')}
+                      #{String(displayRank).padStart(2, '0')}
                     </span>
 
                     <span
@@ -499,10 +796,15 @@ export function LeaderboardView({
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-[12px] text-[var(--t-text-muted)]">
-                        {entry.instituteShort} · {entry.programName}
+                        {entry.instituteDisplay} · {entry.programName}
                         <span className="hidden sm:inline">
                           {' '}
-                          · <span className="font-mono tabular-nums">{entry.enrollmentNo}</span>
+                          ·{' '}
+                          {selectedSemester !== 'ALL'
+                            ? `Sem ${selectedSemester}`
+                            : `${entry.semesterCount} ${entry.semesterCount === 1 ? 'sem' : 'sems'}`}
+                          {' '}·{' '}
+                          <span className="font-mono tabular-nums">{entry.enrollmentNo}</span>
                         </span>
                       </p>
                     </div>
@@ -516,7 +818,7 @@ export function LeaderboardView({
                           style={{
                             width: `${barWidth}%`,
                             backgroundColor:
-                              globalRank === 1
+                              displayRank === 1
                                 ? activeTheme.vars.accent
                                 : activeTheme.chart.primary,
                           }}
@@ -543,7 +845,7 @@ export function LeaderboardView({
                         {score.toFixed(2)}
                       </p>
                       <p className="mt-1 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
-                        {entry.percentage.toFixed(1)}%
+                        {percentage.toFixed(1)}%
                       </p>
                     </div>
                   </div>
@@ -639,7 +941,7 @@ export function LeaderboardView({
                       {activeProfile.entry.name}
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[var(--t-text-secondary)]">
-                      {activeProfile.entry.instituteShort} ·{' '}
+                      {activeProfile.entry.instituteDisplay} ·{' '}
                       {activeProfile.entry.programName} · Batch{' '}
                       {activeProfile.entry.batch}
                     </p>

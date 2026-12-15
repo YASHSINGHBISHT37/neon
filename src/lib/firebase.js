@@ -22,6 +22,7 @@ import {
   where
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { resolveCollegeInfo } from "../data/ipuColleges";
 import { computeStudentMetrics } from "../data/ipuEngine";
 
 const app = initializeApp(firebaseConfig);
@@ -133,12 +134,18 @@ function cloudEntryToStudent(entry) {
     return null;
   }
   const batchYear = parseInt(String(entry.batch || "").slice(0, 4), 10) || 2024;
+  const collegeInfo = resolveCollegeInfo({
+    collegeCode: entry.instituteCode,
+    enrollmentNo: entry.enrollmentNo,
+    collegeShort: entry.instituteShort,
+    collegeName: entry.instituteName,
+  });
   return {
     enrollmentNo: entry.enrollmentNo,
     name: entry.displayName || "GGSIPU Student",
-    collegeCode: entry.instituteCode || "000",
-    collegeShort: entry.instituteShort || "GGSIPU",
-    collegeName: entry.instituteName || entry.instituteShort || "Affiliated GGSIPU Institute",
+    collegeCode: collegeInfo.code,
+    collegeShort: collegeInfo.short,
+    collegeName: collegeInfo.name,
     programmeCode: entry.programCode || "027",
     programmeShort: entry.programName || "GGSIPU Programme",
     programmeName: entry.programName || "GGSIPU Programme",
@@ -201,12 +208,19 @@ async function syncStudentToCloudLeaderboard(student) {
     metrics.semesterSummaries[metrics.semesterSummaries.length - 1]?.sgpa ?? metrics.cgpa;
   const safeSemesters = sanitizeSemestersForCloud(student.semesters);
 
+  const collegeInfo = resolveCollegeInfo({
+    collegeCode: student.collegeCode,
+    enrollmentNo: cleanEnrollment,
+    collegeShort: student.collegeShort,
+    collegeName: student.collegeName,
+  });
+
   const sharedPayload = {
     displayName: clampString(student.name, 2, 80, "GGSIPU Student"),
-    instituteCode: clampString(student.collegeCode, 1, 16, "000"),
-    instituteShort: clampString(student.collegeShort, 2, 32, "GGSIPU"),
+    instituteCode: clampString(collegeInfo.code, 1, 16, "000"),
+    instituteShort: clampString(collegeInfo.short, 2, 32, "GGSIPU"),
     instituteName: clampString(
-      student.collegeName || student.collegeShort,
+      collegeInfo.name,
       2,
       160,
       "Affiliated GGSIPU Institute"

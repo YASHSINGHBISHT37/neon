@@ -4,6 +4,7 @@ import {
   classifyGgsipuSubjectType,
   resolveGgsipuSubjectCredits,
 } from "../src/data/ggsipuCredits.js";
+import { resolveCollegeInfo } from "../src/data/ipuColleges.js";
 
 const GGSIPU_ORIGIN = "https://examweb.ggsipu.ac.in";
 const BROWSER_UA =
@@ -12,17 +13,6 @@ const SESSION_TTL_MS = 10 * 60 * 1000;
 const MAX_SESSIONS = 250;
 const ipuSessions = new Map();
 const liveLeaderboardStore = new Map();
-
-const IPU_COLLEGES_MAP = {
-  "148": { short: "MAIT", name: "Maharaja Agrasen Institute of Technology" },
-  "164": { short: "USICT", name: "University School of Information, Communication & Technology" },
-  "150": { short: "MSIT", name: "Maharaja Surajmal Institute of Technology" },
-  "115": { short: "BVCOE", name: "Bharati Vidyapeeth's College of Engineering" },
-  "104": { short: "BPIT", name: "Bhagwan Parshuram Institute of Technology" },
-  "132": { short: "GTBIT", name: "Guru Tegh Bahadur Institute of Technology" },
-  "208": { short: "ADGIPS", name: "Dr. Akhilesh Das Gupta Institute of Professional Studies" },
-  "156": { short: "VIPS", name: "Vivekananda Institute of Professional Studies" },
-};
 
 const IPU_PROGRAMMES_MAP = {
   "027": { short: "B.Tech CSE", name: "B.Tech Computer Science & Engineering" },
@@ -289,11 +279,13 @@ function buildStudentRecordFromGgsipu(profile, subjects, fallbackEnrollment) {
   const batchYear =
     parseLeadingNumber(profile?.byoa ?? profile?.yoa) ||
     (Number.isFinite(batchSuffix) ? 2000 + batchSuffix : new Date().getFullYear());
-  const collegeMeta = IPU_COLLEGES_MAP[collegeCode];
+  const collegeInfo = resolveCollegeInfo({
+    collegeCode,
+    enrollmentNo,
+    collegeName: profile?.iname ?? profile?.instname,
+  });
   const progMeta = IPU_PROGRAMMES_MAP[programmeCode];
-  const instName = String(
-    profile?.iname ?? profile?.instname ?? collegeMeta?.name ?? "Affiliated GGSIPU Institute"
-  ).trim();
+  const instName = collegeInfo.name;
   const prgName = String(profile?.prgname ?? progMeta?.name ?? "GGSIPU Programme").trim();
   const studentName = String(profile?.stname ?? `Student ${enrollmentNo}`)
     .trim()
@@ -334,8 +326,8 @@ function buildStudentRecordFromGgsipu(profile, subjects, fallbackEnrollment) {
   return {
     enrollmentNo,
     name: studentName,
-    collegeCode,
-    collegeShort: collegeMeta?.short ?? instName.split(" ").slice(0, 2).join(" "),
+    collegeCode: collegeInfo.code,
+    collegeShort: collegeInfo.short,
     collegeName: instName,
     programmeCode,
     programmeShort: progMeta?.short ?? prgName.slice(0, 24),

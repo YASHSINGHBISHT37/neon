@@ -2,16 +2,7 @@ import {
   classifyGgsipuSubjectType,
   resolveGgsipuSubjectCredits
 } from "./ggsipuCredits";
-const IPU_COLLEGES = {
-  "148": { short: "MAIT", name: "Maharaja Agrasen Institute of Technology" },
-  "164": { short: "USICT", name: "University School of Information, Communication & Technology" },
-  "150": { short: "MSIT", name: "Maharaja Surajmal Institute of Technology" },
-  "115": { short: "BVCOE", name: "Bharati Vidyapeeth's College of Engineering" },
-  "104": { short: "BPIT", name: "Bhagwan Parshuram Institute of Technology" },
-  "132": { short: "GTBIT", name: "Guru Tegh Bahadur Institute of Technology" },
-  "208": { short: "ADGIPS", name: "Dr. Akhilesh Das Gupta Institute of Professional Studies" },
-  "156": { short: "VIPS", name: "Vivekananda Institute of Professional Studies" }
-};
+import { IPU_COLLEGES, resolveCollegeInfo } from "./ipuColleges";
 const IPU_PROGRAMMES = {
   "027": { short: "B.Tech CSE", name: "B.Tech Computer Science & Engineering" },
   "031": { short: "B.Tech IT", name: "B.Tech Information Technology" },
@@ -64,8 +55,17 @@ function decodeEnrollmentNumber(raw) {
   };
 }
 function normalizeStudentCredits(student) {
+  const collegeInfo = resolveCollegeInfo({
+    collegeCode: student.collegeCode,
+    enrollmentNo: student.enrollmentNo,
+    collegeShort: student.collegeShort,
+    collegeName: student.collegeName,
+  });
   return {
     ...student,
+    collegeCode: collegeInfo.code,
+    collegeShort: collegeInfo.short,
+    collegeName: collegeInfo.name,
     semesters: student.semesters.map((sem) => ({
       ...sem,
       subjects: sem.subjects.map((sub) => {

@@ -10,6 +10,7 @@ import {
   Calculator,
   GitCompare,
   Globe,
+  LogOut,
   Plus,
 } from 'lucide-react';
 import { ResultLookupView } from '../ResultLookupView.jsx';
@@ -25,6 +26,7 @@ export function ResultDashboardView({
   recentEnrollments,
   onImportStudent,
   onOpenLogin,
+  onLogout,
   onOpenResourceForSubject,
   activeTheme,
 }) {
@@ -148,14 +150,27 @@ export function ResultDashboardView({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenLogin}
-          className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-semibold whitespace-nowrap"
-        >
-          <Plus className="h-3.5 w-3.5 text-[var(--t-accent)]" aria-hidden="true" />
-          <span>Add Result</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-semibold whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--t-accent)]" aria-hidden="true" />
+            <span>Add Result</span>
+          </button>
+
+          {rankedStudents.length > 0 && onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-[var(--t-text-secondary)] hover:border-[var(--t-danger)]/40 hover:text-[var(--t-danger)]"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log out</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {subTab === 'dashboard' &&

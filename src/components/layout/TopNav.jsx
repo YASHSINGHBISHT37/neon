@@ -10,6 +10,7 @@ import {
   BookOpen,
   Check,
   Compass,
+  LogOut,
   Moon,
   Palette,
   Search,
@@ -34,27 +35,41 @@ export function TopNav({
   onToggleDarkMode,
   onOpenCommandPalette,
   onlineCount = 1,
+  isLoggedIn = false,
+  onLogout,
 }) {
   const [themeOpen, setThemeOpen] = useState(false);
+  const [mobileThemeOpen, setMobileThemeOpen] = useState(false);
   const themeRef = useRef(null);
+  const mobileThemeRef = useRef(null);
 
   useEffect(() => {
-    if (!themeOpen) return;
+    if (!themeOpen && !mobileThemeOpen) return;
     const onDown = (e) => {
-      if (themeRef.current && !themeRef.current.contains(e.target)) {
+      if (themeOpen && themeRef.current && !themeRef.current.contains(e.target)) {
         setThemeOpen(false);
+      }
+      if (
+        mobileThemeOpen &&
+        mobileThemeRef.current &&
+        !mobileThemeRef.current.contains(e.target)
+      ) {
+        setMobileThemeOpen(false);
       }
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') setThemeOpen(false);
+      if (e.key === 'Escape') {
+        setThemeOpen(false);
+        setMobileThemeOpen(false);
+      }
     };
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [themeOpen]);
+  }, [themeOpen, mobileThemeOpen]);
 
   return (
     <>
@@ -240,6 +255,19 @@ export function TopNav({
 
             {/* PWA Install Button (auto-hides in standalone mode) */}
             <PWAInstallButton />
+
+            {isLoggedIn && onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Log out"
+                title="Log out"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)]/80 px-2.5 text-[12px] font-medium text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-danger)]/12 hover:text-[var(--t-danger)] active:scale-[0.96]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Log out</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -296,20 +324,114 @@ export function TopNav({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onToggleDarkMode}
-              aria-label={activeTheme.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] active:scale-[0.94]"
-            >
-              {activeTheme.isDark ? (
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </button>
+            {/* Mobile Full Appearance & Theme Picker */}
+            <div ref={mobileThemeRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMobileThemeOpen((prev) => !prev)}
+                aria-label="Appearance and themes"
+                aria-expanded={mobileThemeOpen}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-[0.94] ${
+                  mobileThemeOpen
+                    ? 'bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
+                    : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)]'
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+
+              <AnimatePresence>
+                {mobileThemeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                    transition={{ duration: 0.14 }}
+                    className="ios-liquid-glass absolute top-full right-0 z-50 mt-2.5 w-60 rounded-[20px] p-2"
+                  >
+                    <div className="flex items-center justify-between px-2.5 py-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--t-text-muted)]">
+                        <Palette className="h-3 w-3" aria-hidden="true" />
+                        Appearance
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleDarkMode();
+                          setMobileThemeOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--t-accent)]"
+                      >
+                        {activeTheme.isDark ? (
+                          <>
+                            <Sun className="h-3 w-3" aria-hidden="true" />
+                            <span>Light</span>
+                          </>
+                        ) : (
+                          <>
+                            <Moon className="h-3 w-3" aria-hidden="true" />
+                            <span>Dark</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      {THEME_EDITIONS.map((edition) => {
+                        const selected = edition.id === activeTheme.id;
+                        return (
+                          <button
+                            key={edition.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectTheme(edition.id);
+                              setMobileThemeOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-[12px] px-2.5 py-2.5 text-left text-[12.5px] transition-colors active:scale-[0.98] ${
+                              selected
+                                ? 'bg-[var(--t-accent-soft)] font-semibold text-[var(--t-accent)]'
+                                : 'text-[var(--t-text-secondary)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-masthead)]'
+                            }`}
+                          >
+                            <span className="truncate">{edition.name}</span>
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              <span
+                                className="flex overflow-hidden rounded-full border border-[var(--t-border)]"
+                                aria-hidden="true"
+                              >
+                                {edition.swatches.map((hex, i) => (
+                                  <span
+                                    key={i}
+                                    className="h-3 w-2.5"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                              {selected && (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             <PWAInstallButton compact />
+
+            {isLoggedIn && onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Log out"
+                title="Log out"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-danger)]/12 hover:text-[var(--t-danger)] active:scale-[0.94]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </header>
