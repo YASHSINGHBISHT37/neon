@@ -51,7 +51,7 @@ export function CommandPalette({
       {
         id: 'nav-login',
         group: 'Navigate',
-        label: 'IPU Portal Sign In & PDF Import',
+        label: 'Portal & PDF Import',
         hint: 'Fetch live results',
         icon: Globe,
         action: () => onSelectTab('login'),
@@ -116,7 +116,7 @@ export function CommandPalette({
       });
     }
 
-    // Study subjects (when typing a query) or featured programmes
+    // Study subjects (when typing a query)
     if (q.length >= 2) {
       let subjectCount = 0;
       for (const prog of STUDY_PROGRAMS) {
@@ -169,14 +169,14 @@ export function CommandPalette({
         'theme'.includes(q) ||
         'colour'.includes(q) ||
         'color'.includes(q)
-    ).slice(0, q ? 8 : 4);
+    ).slice(0, q ? 8 : 5);
 
     for (const edition of matchingThemes) {
       list.push({
         id: `theme-${edition.id}`,
-        group: 'Colour Theme',
+        group: 'Appearance Theme',
         label: edition.name,
-        hint: edition.id === activeTheme.id ? 'Active theme' : edition.description,
+        hint: edition.id === activeTheme.id ? 'Active' : edition.description,
         icon: Palette,
         swatches: edition.swatches,
         action: () => onSelectTheme(edition.id),
@@ -257,17 +257,17 @@ export function CommandPalette({
           aria-modal="true"
           aria-label="Quick command palette"
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-[12vh] backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-[12vh] backdrop-blur-md"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.98, y: -8 }}
+            initial={{ opacity: 0, scale: 0.96, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: -6 }}
-            transition={{ duration: 0.15, ease: [0.25, 0.46, 0.45, 0.94] }}
+            exit={{ opacity: 0, scale: 0.96, y: -6 }}
+            transition={{ type: 'spring', stiffness: 440, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="linear-panel w-full max-w-xl overflow-hidden rounded-lg"
+            className="ios-liquid-glass w-full max-w-xl overflow-hidden rounded-[26px]"
           >
-            <div className="flex items-center gap-3 border-b border-[var(--t-border)] px-4 py-3">
+            <div className="flex items-center gap-3 border-b border-[var(--t-border)] px-4 py-3.5">
               <Search
                 className="h-4 w-4 shrink-0 text-[var(--t-text-muted)]"
                 aria-hidden="true"
@@ -277,33 +277,34 @@ export function CommandPalette({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Jump to student, subject code (e.g. BCA-202T), view, or theme…"
+                placeholder="Search student, subject code (e.g. BCA-202T), view, or theme…"
                 aria-label="Search commands"
-                className="w-full bg-transparent text-[14px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] focus:outline-none"
+                className="w-full bg-transparent text-[14.5px] text-[var(--t-masthead)] placeholder-[var(--t-text-muted)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close command palette"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-muted)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)]"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div
               ref={listRef}
-              className="max-h-[56vh] overflow-y-auto p-1.5"
+              data-lenis-prevent
+              className="max-h-[56vh] overflow-y-auto p-2"
               role="listbox"
             >
               {grouped.length === 0 ? (
-                <p className="px-4 py-8 text-center text-[13px] text-[var(--t-text-muted)]">
+                <p className="px-4 py-10 text-center text-[13px] text-[var(--t-text-muted)]">
                   No matches for “{query}”. Try a student name, subject code, or theme.
                 </p>
               ) : (
                 grouped.map((group) => (
-                  <div key={group.name} className="mb-1.5 last:mb-0">
-                    <p className="px-2.5 py-1.5 font-mono text-[10px] font-medium tracking-wider text-[var(--t-text-muted)] uppercase">
+                  <div key={group.name} className="mb-2 last:mb-0">
+                    <p className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--t-text-muted)]">
                       {group.name}
                     </p>
                     {group.entries.map((entry) => {
@@ -321,15 +322,15 @@ export function CommandPalette({
                             entry.action();
                             onClose();
                           }}
-                          className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-75 ${
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left transition-colors duration-75 ${
                             isActive
-                              ? 'bg-[var(--t-surface-alt)] text-[var(--t-masthead)]'
+                              ? 'bg-[var(--t-accent-soft)] text-[var(--t-masthead)]'
                               : 'text-[var(--t-text-secondary)]'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <Icon
-                              className={`h-3.5 w-3.5 shrink-0 ${
+                              className={`h-4 w-4 shrink-0 ${
                                 isActive
                                   ? 'text-[var(--t-accent)]'
                                   : 'text-[var(--t-text-muted)]'
@@ -362,7 +363,7 @@ export function CommandPalette({
                             )}
                             {isActive && (
                               <ArrowRight
-                                className="h-3 w-3 text-[var(--t-accent)]"
+                                className="h-3.5 w-3.5 text-[var(--t-accent)]"
                                 aria-hidden="true"
                               />
                             )}
@@ -375,7 +376,7 @@ export function CommandPalette({
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-[var(--t-border)] bg-[var(--t-bg)] px-4 py-2 text-[11px] text-[var(--t-text-muted)]">
+            <div className="flex items-center justify-between border-t border-[var(--t-border)] bg-[var(--t-surface-alt)] px-4 py-2.5 text-[11px] text-[var(--t-text-muted)]">
               <div className="flex items-center gap-3 font-mono">
                 <span>↑↓ Navigate</span>
                 <span className="inline-flex items-center gap-1">

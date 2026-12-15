@@ -11,13 +11,17 @@ import {
   signOut
 } from "firebase/auth";
 import {
+  Timestamp,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   limit,
+  onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -207,6 +211,172 @@ async function saveUserPreferences(uid, bookmarks, linkedEnrollmentNo) {
     handleFirestoreError(error, "write" /* WRITE */, path);
   }
 }
+const PRESENCE_SESSION_KEY = "ipu_presence_session_v1";
+const PRESENCE_HEARTBEAT_MS = 55000;
+const PRESENCE_ACTIVE_WINDOW_MS = 130000;
+const PRESENCE_RECOMPUTE_MS = 15000;
+
+function getOrCreatePresenceSessionId() {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  try {
+    const existing = window.sessionStorage.getItem(PRESENCE_SESSION_KEY);
+    if (existing && /^[a-z0-9]{16,32}$/.test(existing)) {
+      return existing;
+    }
+  } catch {
+    // sessionStorage unavailable
+  }
+
+  let id = "";
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      for (let i = 0; i < bytes.length; i++) {
+        id += alphabet[bytes[i] % alphabet.length];
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  if (id.length < 24) {
+    id = "";
+    for (let i = 0; i < 24; i++) {
+      id += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+  }
+
+  try {
+    window.sessionStorage.setItem(PRESENCE_SESSION_KEY, id);
+  } catch {
+    // ignore storage quota/privacy restrictions
+  }
+  return id;
+}
+
+function startPresenceTracking(onCountChange) {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  const sessionId = getOrCreatePresenceSessionId();
+  const presenceRef = doc(db, "active_presence", sessionId);
+  let disposed = false;
+  let clockOffsetMs = 0;
+  let latestDocs = [];
+
+  const recomputeActiveCount = () => {
+    if (disposed) return;
+    const estimatedServerNow = Date.now() + clockOffsetMs;
+    let activeCount = 0;
+    let selfFound = false;
+
+    for (const d of latestDocs) {
+      if (d.id === sessionId) {
+        selfFound = true;
+        activeCount += 1;
+        continue;
+      }
+      const data = d.data();
+      const ts = data?.lastSeen;
+      if (!ts || typeof ts.toMillis !== "function") {
+        activeCount += 1;
+        continue;
+      }
+      const ageMs = estimatedServerNow - ts.toMillis();
+      if (ageMs <= PRESENCE_ACTIVE_WINDOW_MS) {
+        activeCount += 1;
+      }
+    }
+
+    if (!selfFound) {
+      activeCount = Math.max(1, activeCount + 1);
+    }
+    onCountChange(Math.max(1, activeCount));
+  };
+
+  const sendHeartbeat = () => {
+    if (disposed) return;
+    void setDoc(presenceRef, {
+      sessionId,
+      active: true,
+      lastSeen: serverTimestamp()
+    }).catch(() => {
+      // Offline or blocked — keep local fallback active
+    });
+  };
+
+  const removePresence = () => {
+    void deleteDoc(presenceRef).catch(() => {});
+  };
+
+  sendHeartbeat();
+
+  const queryCutoffMs = Math.max(
+    Date.now() - 24 * 60 * 60 * 1000,
+    Date.UTC(2024, 0, 1)
+  );
+  const presenceQuery = query(
+    collection(db, "active_presence"),
+    where("lastSeen", ">=", Timestamp.fromMillis(queryCutoffMs)),
+    orderBy("lastSeen", "desc"),
+    limit(150)
+  );
+
+  const unsubscribe = onSnapshot(
+    presenceQuery,
+    (snap) => {
+      latestDocs = snap.docs;
+      for (const d of latestDocs) {
+        if (d.id === sessionId && !d.metadata.hasPendingWrites) {
+          const ts = d.data()?.lastSeen;
+          if (ts && typeof ts.toMillis === "function") {
+            clockOffsetMs = ts.toMillis() - Date.now();
+          }
+          break;
+        }
+      }
+      recomputeActiveCount();
+    },
+    () => {
+      if (!disposed) onCountChange(1);
+    }
+  );
+
+  const heartbeatTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible") {
+      sendHeartbeat();
+    }
+  }, PRESENCE_HEARTBEAT_MS);
+
+  const recomputeTimer = window.setInterval(recomputeActiveCount, PRESENCE_RECOMPUTE_MS);
+
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === "visible") {
+      sendHeartbeat();
+      recomputeActiveCount();
+    }
+  };
+
+  const handlePageHide = () => {
+    removePresence();
+  };
+
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+  window.addEventListener("pagehide", handlePageHide);
+
+  return () => {
+    disposed = true;
+    window.clearInterval(heartbeatTimer);
+    window.clearInterval(recomputeTimer);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    window.removeEventListener("pagehide", handlePageHide);
+    unsubscribe();
+    removePresence();
+  };
+}
+
 export {
   OperationType,
   auth,
@@ -218,6 +388,7 @@ export {
   saveUserPreferences,
   signInWithGoogle,
   signOutGoogle,
+  startPresenceTracking,
   subscribeToAuth,
   syncStudentToCloudLeaderboard
 };

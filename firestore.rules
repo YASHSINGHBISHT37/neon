@@ -32,6 +32,10 @@ service cloud.firestore {
       return id is string && id.size() == 11 && id.matches('^[0-9]{11}$');
     }
 
+    function isValidPresenceId(id) {
+      return id is string && id.size() >= 16 && id.size() <= 32 && id.matches('^[a-z0-9]{16,32}$');
+    }
+
     function isOwner(uid) {
       return isVerifiedUser() && request.auth.uid == uid;
     }
@@ -121,6 +125,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: ActivePresence (Zero PII, ephemeral heartbeat)
+    function isValidActivePresence(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'active', 'lastSeen'])
+        && data.keys().hasOnly(['sessionId', 'active', 'lastSeen'])
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && isValidPresenceId(data.sessionId)
+        && data.active is bool
+        && data.active == true
+        && data.lastSeen is timestamp;
+    }
+
     // Collection 1: Public Academic Leaderboard Entries (Zero PII)
     match /leaderboard_entries/{enrollmentNo} {
       allow get: if isValidEnrollmentId(enrollmentNo)
@@ -177,6 +193,27 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(uid) && isOwner(uid);
+    }
+
+    // Collection 3: Ephemeral Visitor Presence (Zero PII, supports unauthenticated visitors)
+    match /active_presence/{sessionId} {
+      allow get: if isValidPresenceId(sessionId)
+        && existing().active == true;
+
+      allow list: if existing().lastSeen >= timestamp.date(2020, 1, 1);
+
+      allow create: if isValidPresenceId(sessionId)
+        && isValidActivePresence(incoming(), sessionId)
+        && incoming().lastSeen == request.time;
+
+      allow update: if isValidPresenceId(sessionId)
+        && isValidActivePresence(incoming(), sessionId)
+        && incoming().sessionId == existing().sessionId
+        && incoming().lastSeen == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastSeen']);
+
+      allow delete: if isValidPresenceId(sessionId)
+        && existing().sessionId == sessionId;
     }
   }
 }

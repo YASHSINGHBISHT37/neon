@@ -4,18 +4,22 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ChevronRight,
   Eye,
   EyeOff,
+  FileText,
   FileUp,
-  Info,
+  HelpCircle,
   Loader2,
   Lock,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { decodeEnrollmentNumber } from '../../data/ipuEngine';
 import { parseGgsipuResultPdf } from '../../utils/pdfResultParser';
@@ -121,7 +125,7 @@ async function computeGgsipuPasswordHash(password, captcha) {
 }
 
 const SUBMIT_STEPS = [
-  'Hashing credentials locally (SHA-256)',
+  'Hashing credentials locally',
   'Connecting to examweb.ggsipu.ac.in',
   'Extracting semester records',
   'Matching official GGSIPU credits',
@@ -131,11 +135,22 @@ export function LoginView({
   onLiveStudentFetched,
   onPdfStudentsImported,
   onOpenLegal,
+  rankedStudents = [],
+  onSelectStudent,
 }) {
+  const [entryMode, setEntryMode] = useState('portal');
   const [enrollmentNo, setEnrollmentNo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showPasswordTip, setShowPasswordTip] = useState(false);
+
+  // Floating fixed Password Help popover state (supports both hover and click-to-pin)
+  const [helpHover, setHelpHover] = useState(false);
+  const [helpPinned, setHelpPinned] = useState(false);
+  const [helpPos, setHelpPos] = useState({ top: 0, left: 0, placeAbove: true });
+  const helpBtnRef = useRef(null);
+  const helpPopRef = useRef(null);
+  const helpCloseTimerRef = useRef(null);
+
   const [captchaInput, setCaptchaInput] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
 
@@ -156,6 +171,77 @@ export function LoginView({
   const [pdfMessage, setPdfMessage] = useState(null);
   const fileInputRef = useRef(null);
   const captchaInputRef = useRef(null);
+
+  const helpOpen = helpHover || helpPinned;
+
+  const updateHelpPosition = useCallback(() => {
+    const btn = helpBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const popWidth = Math.min(316, window.innerWidth - 24);
+    const estimatedHeight = 205;
+    const placeAbove = rect.top > estimatedHeight + 72;
+    const rawLeft = rect.right - popWidth;
+    const left = Math.max(12, Math.min(rawLeft, window.innerWidth - popWidth - 12));
+    const top = placeAbove ? rect.top - 10 : rect.bottom + 10;
+    setHelpPos({ top, left, width: popWidth, placeAbove });
+  }, []);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    updateHelpPosition();
+    window.addEventListener('scroll', updateHelpPosition, true);
+    window.addEventListener('resize', updateHelpPosition);
+    return () => {
+      window.removeEventListener('scroll', updateHelpPosition, true);
+      window.removeEventListener('resize', updateHelpPosition);
+    };
+  }, [helpOpen, updateHelpPosition]);
+
+  useEffect(() => {
+    if (!helpPinned) return;
+    const onPointerDown = (e) => {
+      if (
+        helpBtnRef.current?.contains(e.target) ||
+        helpPopRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setHelpPinned(false);
+      setHelpHover(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setHelpPinned(false);
+        setHelpHover(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [helpPinned]);
+
+  useEffect(() => {
+    return () => {
+      if (helpCloseTimerRef.current) clearTimeout(helpCloseTimerRef.current);
+    };
+  }, []);
+
+  const handleHelpEnter = () => {
+    if (helpCloseTimerRef.current) clearTimeout(helpCloseTimerRef.current);
+    updateHelpPosition();
+    setHelpHover(true);
+  };
+
+  const handleHelpLeave = () => {
+    if (helpCloseTimerRef.current) clearTimeout(helpCloseTimerRef.current);
+    helpCloseTimerRef.current = setTimeout(() => {
+      setHelpHover(false);
+    }, 130);
+  };
 
   const parseJsonSafe = async (res) => {
     const raw = await res.text();
@@ -290,7 +376,7 @@ export function LoginView({
         );
       }
       setSubmitSuccess(
-        `Fetched ${data.student.name} and automatically listed on the Leaderboard.`
+        `Fetched ${data.student.name} and updated the dashboard.`
       );
       onLiveStudentFetched(data.student);
     } catch (err) {
@@ -355,211 +441,165 @@ export function LoginView({
     }
   };
 
-  return (
-    <div className="mx-auto max-w-[1440px]">
-      <div className="grid min-h-[calc(100vh-132px)] grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-[var(--t-border)]">
-        {/* Left 7 Columns — Open Cyber-Editorial Stage inspired by high-contrast dark precision */}
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="signal-grid-canvas flex flex-col justify-between px-5 py-10 sm:px-8 lg:col-span-7 lg:px-12 lg:py-14"
-        >
-          <div>
-            <p className="font-mono text-[11px] tracking-[0.04em] text-[var(--t-accent)]">
-              Guru Gobind Singh Indraprastha University · Direct Portal Relay
-            </p>
-            <h1 className="mt-4 max-w-2xl font-display text-[36px] leading-[1.06] font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[50px] lg:text-[56px]">
-              Decode every GGSIPU semester{' '}
-              <span className="text-[var(--t-accent)]">in seconds.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-[var(--t-text-secondary)]">
-              Fetch official marks straight from{' '}
-              <span className="font-mono text-[13px] text-[var(--t-masthead)]">
-                examweb.ggsipu.ac.in
-              </span>
-              , verify credit-weighted SGPA &amp; CGPA, simulate What-If grade
-              jumps, and benchmark against classmates on the live cohort
-              leaderboard.
-            </p>
-
-            {/* Precision 3-Step Workflow Strip (Fetch · Analyze · Compare) */}
-            <div className="mt-8 grid grid-cols-1 divide-y divide-[var(--t-border)] border-y border-[var(--t-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <div className="py-4 sm:pr-5">
-                <p className="font-mono text-[11px] text-[var(--t-accent)]">
-                  01. Fetch
-                </p>
-                <p className="mt-1 text-[13px] font-semibold text-[var(--t-masthead)]">
-                  Direct Portal or PDF
-                </p>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--t-text-muted)]">
-                  Client-side SHA-256 relay or instant local PDF extraction.
-                </p>
-              </div>
-              <div className="py-4 sm:px-5">
-                <p className="font-mono text-[11px] text-[var(--t-accent)]">
-                  02. Analyze
-                </p>
-                <p className="mt-1 text-[13px] font-semibold text-[var(--t-masthead)]">
-                  Verified Credits &amp; What-If
-                </p>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--t-text-muted)]">
-                  Accurate subject credits, grade distributions, and target sliders.
-                </p>
-              </div>
-              <div className="py-4 sm:pl-5">
-                <p className="font-mono text-[11px] text-[var(--t-accent)]">
-                  03. Compare
-                </p>
-                <p className="mt-1 text-[13px] font-semibold text-[var(--t-masthead)]">
-                  Cohort Rank &amp; Syllabus
-                </p>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--t-text-muted)]">
-                  Side-by-side peer metrics and direct subject study resources.
-                </p>
-              </div>
-            </div>
-
-            {/* Framed Architectural Live Enrollment Decoder */}
-            <div className="signal-corner-frame mt-8 border border-[var(--t-border)] bg-[var(--t-surface)]/85 px-5 py-5 backdrop-blur-xs">
-              <div className="flex items-center justify-between text-[12px]">
-                <span className="font-semibold text-[var(--t-masthead)]">
-                  Live Enrollment Decoder
-                </span>
-                <span className="font-mono text-[11px] text-[var(--t-accent)] tabular-nums">
-                  {enrollmentNo.length || 0} / 11 digits
-                </span>
-              </div>
-
-              <dl className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
-                <div>
-                  <dt className="text-[11px] font-medium text-[var(--t-text-muted)]">
-                    Class Roll
-                  </dt>
-                  <dd className="mt-1 font-mono text-[17px] font-bold text-[var(--t-masthead)] tabular-nums">
-                    {decodedEnrollment?.rollNumber || '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[var(--t-text-muted)]">
-                    Institute
-                  </dt>
-                  <dd className="mt-1 truncate text-[15px] font-semibold text-[var(--t-text)]">
-                    {decodedEnrollment?.collegeShort || '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[var(--t-text-muted)]">
-                    Programme
-                  </dt>
-                  <dd className="mt-1 truncate text-[15px] font-semibold text-[var(--t-text)]">
-                    {decodedEnrollment?.programmeShort || '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[var(--t-text-muted)]">
-                    Admission Batch
-                  </dt>
-                  <dd className="mt-1 font-mono text-[17px] font-bold text-[var(--t-masthead)] tabular-nums">
-                    {decodedEnrollment?.batchYear ?? '—'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-
-          {/* Bottom Drag-and-Drop Official PDF Strip (Unboxed Hairline Band) */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setPdfDragging(true);
-            }}
-            onDragLeave={() => setPdfDragging(false)}
-            onDrop={(e) => void handlePdfDrop(e)}
-            className={`mt-10 border-t border-[var(--t-border)] pt-6 transition-colors duration-150 ${
-              pdfDragging ? 'bg-[var(--t-accent-soft)] px-4 pb-4' : ''
-            }`}
-          >
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="font-display text-[15px] font-semibold text-[var(--t-masthead)]">
-                  Prefer importing an official GGSIPU Result PDF?
-                </h2>
-                <p className="mt-1 text-[13px] text-[var(--t-text-muted)]">
-                  Drag and drop a text-based university PDF anywhere here—parsed locally in your browser.
-                </p>
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/pdf"
-                onChange={handlePdfUpload}
-                className="hidden"
-                id="ipu-pdf-upload"
-              />
-              <label
-                htmlFor="ipu-pdf-upload"
-                className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 border border-[var(--t-border-strong)] bg-[var(--t-surface)] px-4 text-[12px] font-semibold text-[var(--t-masthead)] whitespace-nowrap transition-colors duration-150 hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
-              >
-                {pdfParsing ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    <span>Parsing PDF…</span>
-                  </>
-                ) : (
-                  <>
-                    <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Import PDF</span>
-                  </>
-                )}
-              </label>
-            </div>
-
-            {pdfMessage && (
-              <p
-                className="mt-3 text-[12px] font-medium"
-                style={{
-                  color:
-                    pdfMessage.type === 'success'
-                      ? 'var(--t-success)'
-                      : 'var(--t-danger)',
+  // Fixed Floating Portal for Password Help (always above navbar & never clipped)
+  const passwordHelpPortal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {helpOpen && (
+              <motion.div
+                ref={helpPopRef}
+                id="password-info-popover"
+                role="tooltip"
+                onMouseEnter={handleHelpEnter}
+                onMouseLeave={handleHelpLeave}
+                initial={{
+                  opacity: 0,
+                  y: helpPos.placeAbove ? 6 : -6,
+                  scale: 0.97,
                 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  y: helpPos.placeAbove ? 4 : -4,
+                  scale: 0.97,
+                }}
+                transition={{ duration: 0.14 }}
+                style={{
+                  position: 'fixed',
+                  top: `${helpPos.top}px`,
+                  left: `${helpPos.left}px`,
+                  width: `${helpPos.width || 316}px`,
+                  transform: helpPos.placeAbove ? 'translateY(-100%)' : 'none',
+                }}
+                className="ios-liquid-glass z-[70] rounded-[18px] p-4 text-[12.5px] leading-relaxed text-[var(--t-text-secondary)]"
               >
-                {pdfMessage.text}
-              </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-[13px] font-semibold text-[var(--t-masthead)]">
+                    GGSIPU Portal Password
+                  </p>
+                  {helpPinned && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHelpPinned(false);
+                        setHelpHover(false);
+                      }}
+                      aria-label="Close password help"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-muted)] hover:text-[var(--t-masthead)]"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <ul className="mt-2.5 space-y-2">
+                  <li>
+                    Default password is your father&apos;s full name in{' '}
+                    <strong className="font-semibold text-[var(--t-masthead)]">
+                      CAPITAL LETTERS
+                    </strong>{' '}
+                    with spaces.
+                  </li>
+                  <li>
+                    Match spacing exactly as registered on university records.
+                  </li>
+                  <li className="font-medium text-[var(--t-danger)]">
+                    3 wrong attempts temporarily lock your portal account. Contact your college exam cell if locked.
+                  </li>
+                </ul>
+              </motion.div>
             )}
-          </div>
-        </motion.section>
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
 
-        {/* Right 5 Columns — Dedicated High-Contrast Portal Entry Surface */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
+  return (
+    <>
+      {passwordHelpPortal}
+
+      <div className="mx-auto max-w-[520px] px-4 py-7 sm:px-6 lg:py-10">
+        {/* Clean, Restrained Native Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, delay: 0.04 }}
-          className="flex flex-col justify-center border-t border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-10 sm:px-8 lg:col-span-5 lg:border-t-0 lg:px-12 lg:py-14"
+          transition={{ duration: 0.16 }}
+          className="text-center"
         >
-          <div className="signal-corner-frame mx-auto w-full max-w-md border border-[var(--t-border)] bg-[var(--t-bg)]/50 p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-3 border-b border-[var(--t-border)] pb-5">
-              <div>
-                <h2 className="font-display text-[22px] font-bold tracking-[-0.025em] text-[var(--t-masthead)]">
-                  Portal Sign In
-                </h2>
-                <p className="mt-1 text-[12px] text-[var(--t-text-muted)]">
-                  Password is SHA-256 hashed in your browser and never stored.
-                </p>
-              </div>
-              <Lock className="mt-1 h-4 w-4 shrink-0 text-[var(--t-accent)]" aria-hidden="true" />
-            </div>
+          <h1 className="font-display text-[28px] leading-[1.15] font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
+            GGSIPU Result Portal
+          </h1>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--t-text-secondary)]">
+            Fetch directly from{' '}
+            <span className="font-mono text-[13px] text-[var(--t-masthead)]">
+              examweb.ggsipu.ac.in
+            </span>{' '}
+            or import an official PDF sheet.
+          </p>
+        </motion.div>
 
-            <form onSubmit={handlePortalSubmit} className="mt-6 space-y-5">
+        {/* Primary Native Card */}
+        <motion.section
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="pro-card mt-6 p-5 sm:p-7"
+        >
+          {/* Full-Width Native iOS Segmented Control */}
+          <div className="grid grid-cols-2 rounded-full bg-[var(--t-surface-alt)] p-1">
+            <button
+              type="button"
+              onClick={() => setEntryMode('portal')}
+              className={`relative z-10 h-9 rounded-full text-[13px] font-semibold transition-colors duration-150 ${
+                entryMode === 'portal'
+                  ? 'text-[var(--t-masthead)]'
+                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+              }`}
+            >
+              {entryMode === 'portal' && (
+                <motion.span
+                  layoutId="login-entry-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="ios-liquid-pill absolute inset-0 -z-10 rounded-full"
+                />
+              )}
+              Portal Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryMode('pdf')}
+              className={`relative z-10 h-9 rounded-full text-[13px] font-semibold transition-colors duration-150 ${
+                entryMode === 'pdf'
+                  ? 'text-[var(--t-masthead)]'
+                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+              }`}
+            >
+              {entryMode === 'pdf' && (
+                <motion.span
+                  layoutId="login-entry-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="ios-liquid-pill absolute inset-0 -z-10 rounded-full"
+                />
+              )}
+              Upload PDF
+            </button>
+          </div>
+
+          {entryMode === 'portal' ? (
+            <form onSubmit={handlePortalSubmit} className="mt-6 space-y-4">
+              {/* Enrollment Number + Inline Live Decoder */}
               <div>
-                <label
-                  htmlFor="ipu-enrollment-input"
-                  className="block text-[12px] font-semibold text-[var(--t-text-secondary)]"
-                >
-                  Enrollment Number
-                </label>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="ipu-enrollment-input"
+                    className="text-[13px] font-medium text-[var(--t-masthead)]"
+                  >
+                    Enrollment Number
+                  </label>
+                  <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                    {enrollmentNo.length}/11
+                  </span>
+                </div>
                 <input
                   id="ipu-enrollment-input"
                   type="text"
@@ -567,83 +607,59 @@ export function LoginView({
                   maxLength={11}
                   value={enrollmentNo}
                   onChange={(e) => setEnrollmentNo(e.target.value.replace(/\D/g, ''))}
-                  placeholder="e.g. 03990302024"
+                  placeholder="03990302024"
                   autoComplete="username"
-                  className="mt-1.5 h-11 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-3.5 font-mono text-[14px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] transition-colors duration-150 focus:border-[var(--t-accent)] focus:outline-none"
+                  className="pro-input mt-1.5 h-11 w-full px-3.5 font-mono text-[14.5px] placeholder-[var(--t-text-muted)]"
                 />
+
+                {decodedEnrollment && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--t-surface-alt)] px-3 py-1.5 text-[12px] text-[var(--t-text-secondary)]">
+                    <span className="font-semibold text-[var(--t-masthead)]">
+                      {decodedEnrollment.collegeShort}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{decodedEnrollment.programmeShort}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      Roll {decodedEnrollment.rollNumber}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      Batch {decodedEnrollment.batchYear}
+                    </span>
+                  </div>
+                )}
               </div>
 
+              {/* Password Field + Fixed Floating Help Trigger */}
               <div>
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="ipu-password-input"
-                    className="text-[12px] font-semibold text-[var(--t-text-secondary)]"
+                    className="text-[13px] font-medium text-[var(--t-masthead)]"
                   >
-                    Portal Password
+                    Password
                   </label>
-                  <div
-                    className="relative"
-                    onMouseEnter={() => setShowPasswordTip(true)}
-                    onMouseLeave={() => setShowPasswordTip(false)}
+                  <button
+                    ref={helpBtnRef}
+                    type="button"
+                    onMouseEnter={handleHelpEnter}
+                    onMouseLeave={handleHelpLeave}
+                    onFocus={handleHelpEnter}
+                    onBlur={() => {
+                      if (!helpPinned) setHelpHover(false);
+                    }}
+                    onClick={() => {
+                      updateHelpPosition();
+                      setHelpPinned((prev) => !prev);
+                    }}
+                    aria-expanded={helpOpen}
+                    aria-describedby="password-info-popover"
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--t-accent)] transition-opacity hover:opacity-80"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setShowPasswordTip((prev) => !prev)}
-                      onFocus={() => setShowPasswordTip(true)}
-                      onBlur={() => setShowPasswordTip(false)}
-                      aria-expanded={showPasswordTip}
-                      aria-describedby="password-info-popover"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--t-accent)] transition-opacity duration-150 hover:opacity-80"
-                    >
-                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Password Information</span>
-                    </button>
-
-                    <AnimatePresence>
-                      {showPasswordTip && (
-                        <motion.div
-                          id="password-info-popover"
-                          role="tooltip"
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 4 }}
-                          transition={{ duration: 0.14 }}
-                          className="absolute right-0 bottom-full z-30 mb-2 w-[320px] max-w-[calc(100vw-2.5rem)] border border-[var(--t-border-strong)] bg-[var(--t-surface)] p-4 text-[12px] leading-relaxed text-[var(--t-text-secondary)] shadow-xl"
-                        >
-                          <p className="font-display text-[13px] font-bold text-[var(--t-masthead)]">
-                            Password Information
-                          </p>
-                          <p className="mt-1 text-[11px] text-[var(--t-text-muted)]">
-                            Please double-check the following before entering your password:
-                          </p>
-                          <ul className="mt-2.5 space-y-2 text-[11.5px]">
-                            <li className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--t-masthead)]" />
-                              <span>
-                                Default password is your father&apos;s full name in{' '}
-                                <strong className="font-semibold text-[var(--t-text)]">
-                                  CAPITAL LETTERS
-                                </strong>{' '}
-                                with spaces
-                              </span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--t-masthead)]" />
-                              <span>
-                                Ensure space between words as per registered father&apos;s name
-                              </span>
-                            </li>
-                            <li className="flex items-start gap-2 font-medium text-[var(--t-danger)]">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--t-danger)]" />
-                              <span>
-                                3 Wrong attempts will lead to temporary account lockout. If locked, contact your college examination cell.
-                              </span>
-                            </li>
-                          </ul>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Password help</span>
+                  </button>
                 </div>
 
                 <div className="relative mt-1.5">
@@ -652,15 +668,15 @@ export function LoginView({
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter GGSIPU portal password"
+                    placeholder="Enter portal password"
                     autoComplete="current-password"
-                    className="h-11 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] pr-10 pl-3.5 text-[13px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] transition-colors duration-150 focus:border-[var(--t-accent)] focus:outline-none"
+                    className="pro-input h-11 w-full pr-10 pl-3.5 text-[14.5px] placeholder-[var(--t-text-muted)]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[var(--t-text-muted)] transition-colors duration-150 hover:text-[var(--t-text)]"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[var(--t-text-muted)] transition-colors hover:text-[var(--t-masthead)]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -671,21 +687,22 @@ export function LoginView({
                 </div>
               </div>
 
+              {/* Captcha Row */}
               <div>
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="ipu-captcha-input"
-                    className="text-[12px] font-semibold text-[var(--t-text-secondary)]"
+                    className="text-[13px] font-medium text-[var(--t-masthead)]"
                   >
-                    Security Captcha
+                    Captcha
                   </label>
-                  <span className="font-mono text-[10px] text-[var(--t-text-muted)]">
-                    Alt+R to reload
+                  <span className="font-mono text-[11px] text-[var(--t-text-muted)]">
+                    Alt+R to refresh
                   </span>
                 </div>
 
                 <div className="mt-1.5 flex items-center gap-2">
-                  <div className="flex h-11 min-w-[144px] flex-1 items-center justify-center overflow-hidden border border-[var(--t-border-strong)] bg-white px-2">
+                  <div className="flex h-11 min-w-[132px] flex-1 items-center justify-center overflow-hidden rounded-[12px] border border-[var(--t-border)] bg-white px-2">
                     {captcha.loading ? (
                       <Loader2 className="h-4 w-4 animate-spin text-[var(--t-accent)]" />
                     ) : captcha.captchaImage ? (
@@ -695,7 +712,7 @@ export function LoginView({
                         className="h-8 max-w-full object-contain select-none"
                       />
                     ) : (
-                      <span className="text-[11px] font-medium text-[var(--t-danger)]">
+                      <span className="text-[12px] font-medium text-[var(--t-danger)]">
                         Unavailable
                       </span>
                     )}
@@ -709,7 +726,7 @@ export function LoginView({
                     onChange={(e) => setCaptchaInput(e.target.value)}
                     placeholder="Code"
                     autoComplete="off"
-                    className="h-11 min-w-[108px] flex-1 border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-3 font-mono text-[14px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] transition-colors duration-150 focus:border-[var(--t-accent)] focus:outline-none"
+                    className="pro-input h-11 min-w-[104px] flex-1 px-3.5 font-mono text-[14.5px] placeholder-[var(--t-text-muted)]"
                   />
 
                   <button
@@ -718,7 +735,7 @@ export function LoginView({
                     disabled={captcha.loading}
                     aria-label="Refresh captcha"
                     title="Refresh captcha (Alt+R)"
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--t-border-strong)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] transition-colors duration-150 hover:border-[var(--t-accent)] hover:text-[var(--t-accent)] disabled:opacity-50"
+                    className="pro-btn-secondary inline-flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${captcha.loading ? 'animate-spin' : ''}`}
@@ -737,16 +754,16 @@ export function LoginView({
               {submitError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 border border-[var(--t-danger)]/40 bg-[var(--t-bg)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--t-danger)]"
+                  className="flex items-start gap-2 rounded-[12px] border border-[var(--t-danger)]/25 bg-[var(--t-danger)]/8 px-3.5 py-2.5 text-[13px] font-medium text-[var(--t-danger)]"
                 >
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{submitError}</span>
                 </div>
               )}
 
               {submitSuccess && (
-                <div className="flex items-start gap-2 border border-[var(--t-success)]/40 bg-[var(--t-bg)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--t-success)]">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-[12px] border border-[var(--t-success)]/25 bg-[var(--t-success)]/8 px-3.5 py-2.5 text-[13px] font-medium text-[var(--t-success)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{submitSuccess}</span>
                 </div>
               )}
@@ -756,40 +773,40 @@ export function LoginView({
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--t-accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--t-accent)]"
                 />
                 <span>
                   I accept the{' '}
                   <button
                     type="button"
                     onClick={() => onOpenLegal('terms')}
-                    className="font-semibold text-[var(--t-text)] underline underline-offset-2 hover:text-[var(--t-accent)]"
+                    className="font-medium text-[var(--t-masthead)] underline underline-offset-2 hover:text-[var(--t-accent)]"
                   >
                     Terms
                   </button>{' '}
-                  &amp;{' '}
+                  and{' '}
                   <button
                     type="button"
                     onClick={() => onOpenLegal('privacy')}
-                    className="font-semibold text-[var(--t-text)] underline underline-offset-2 hover:text-[var(--t-accent)]"
+                    className="font-medium text-[var(--t-masthead)] underline underline-offset-2 hover:text-[var(--t-accent)]"
                   >
                     Privacy Policy
-                  </button>{' '}
-                  and listing my score on the Leaderboard.
+                  </button>
+                  .
                 </span>
               </label>
 
               {submitting && (
-                <div className="border border-[var(--t-border)] bg-[var(--t-bg)] px-3.5 py-3">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[var(--t-text-secondary)]">
+                <div className="rounded-[12px] bg-[var(--t-surface-alt)] px-3.5 py-2.5">
+                  <div className="flex items-center justify-between text-[12px] font-medium text-[var(--t-text-secondary)]">
                     <span>{SUBMIT_STEPS[submitStep]}</span>
                     <span className="font-mono text-[var(--t-accent)] tabular-nums">
                       {submitStep + 1}/{SUBMIT_STEPS.length}
                     </span>
                   </div>
-                  <div className="mt-2 h-1 w-full overflow-hidden bg-[var(--t-surface-alt)]">
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--t-border)]">
                     <div
-                      className="h-full bg-[var(--t-accent)] transition-all duration-300"
+                      className="h-full rounded-full bg-[var(--t-accent)] transition-all duration-300"
                       style={{
                         width: `${((submitStep + 1) / SUBMIT_STEPS.length) * 100}%`,
                       }}
@@ -801,7 +818,7 @@ export function LoginView({
               <button
                 type="submit"
                 disabled={submitting || captcha.loading}
-                className="signal-cta inline-flex h-11 w-full items-center justify-center gap-2 px-5 text-[13px] font-semibold disabled:opacity-60"
+                className="pro-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 px-5 text-[14.5px] font-semibold disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -810,15 +827,131 @@ export function LoginView({
                   </>
                 ) : (
                   <>
-                    <span>Sign in &amp; Fetch Result</span>
+                    <span>Sign In &amp; Fetch Result</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </>
                 )}
               </button>
+
+              <p className="flex items-center justify-center gap-1.5 pt-1 text-[11.5px] text-[var(--t-text-muted)]">
+                <Lock className="h-3 w-3 text-[var(--t-text-muted)]" aria-hidden="true" />
+                <span>Hashed locally with SHA-256 · Password is never stored</span>
+              </p>
             </form>
-          </div>
+          ) : (
+            <div className="mt-6">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setPdfDragging(true);
+                }}
+                onDragLeave={() => setPdfDragging(false)}
+                onDrop={(e) => void handlePdfDrop(e)}
+                className={`flex flex-col items-center justify-center rounded-[16px] border border-dashed px-6 py-11 text-center transition-colors duration-150 ${
+                  pdfDragging
+                    ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)]'
+                    : 'border-[var(--t-border-strong)] bg-[var(--t-surface-alt)]/60'
+                }`}
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--t-surface)] text-[var(--t-masthead)] shadow-xs">
+                  {pdfParsing ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[var(--t-accent)]" aria-hidden="true" />
+                  ) : (
+                    <FileText className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </span>
+                <h2 className="mt-4 font-display text-[16px] font-semibold text-[var(--t-masthead)]">
+                  Drop a GGSIPU Result PDF
+                </h2>
+                <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-[var(--t-text-secondary)]">
+                  Works with official multi-page gazettes and individual marksheets. Processed locally in your browser.
+                </p>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handlePdfUpload}
+                  className="hidden"
+                  id="ipu-pdf-upload"
+                />
+                <label
+                  htmlFor="ipu-pdf-upload"
+                  className="pro-btn-primary mt-5 inline-flex h-10 cursor-pointer items-center gap-2 px-5 text-[13px] font-semibold whitespace-nowrap"
+                >
+                  <FileUp className="h-4 w-4" aria-hidden="true" />
+                  <span>{pdfParsing ? 'Extracting…' : 'Choose PDF File'}</span>
+                </label>
+              </div>
+
+              {pdfMessage && (
+                <p
+                  className="mt-4 rounded-[12px] px-3.5 py-2.5 text-[13px] font-medium"
+                  style={{
+                    color:
+                      pdfMessage.type === 'success'
+                        ? 'var(--t-success)'
+                        : 'var(--t-danger)',
+                    backgroundColor:
+                      pdfMessage.type === 'success'
+                        ? 'rgba(40, 167, 69, 0.10)'
+                        : 'rgba(217, 45, 32, 0.10)',
+                  }}
+                >
+                  {pdfMessage.text}
+                </p>
+              )}
+            </div>
+          )}
         </motion.section>
+
+        {/* Native iOS Grouped Inset List for Saved Transcripts (Only rendered when real data exists) */}
+        {rankedStudents.length > 0 && (
+          <motion.section
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, delay: 0.04 }}
+            className="mt-6"
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <h2 className="text-[12.5px] font-semibold text-[var(--t-text-muted)]">
+                Saved on this device
+              </h2>
+              <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                {rankedStudents.length}
+              </span>
+            </div>
+            <div className="pro-card overflow-hidden divide-y divide-[var(--t-border)]">
+              {rankedStudents.slice(0, 5).map((item) => (
+                <button
+                  key={item.student.enrollmentNo}
+                  type="button"
+                  onClick={() => onSelectStudent(item.student.enrollmentNo)}
+                  className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--t-surface-alt)]/60 active:scale-[0.99]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-[var(--t-masthead)]">
+                      {item.student.name}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11.5px] text-[var(--t-text-muted)] tabular-nums">
+                      {item.student.enrollmentNo} · {item.student.collegeShort}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="font-mono text-[14px] font-semibold text-[var(--t-accent)] tabular-nums">
+                      {item.metrics.cgpa.toFixed(2)}
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 text-[var(--t-text-muted)] transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </motion.section>
+        )}
       </div>
-    </div>
+    </>
   );
 }

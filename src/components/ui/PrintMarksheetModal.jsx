@@ -481,28 +481,28 @@ export function PrintMarksheetModal({
             aria-modal="true"
             aria-label="Print Semester Grade Sheet"
             onClick={onClose}
-            className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs sm:p-5"
+            className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-md sm:items-center sm:p-5"
           >
             <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.985 }}
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.985 }}
-              transition={{ duration: 0.16 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
               data-lenis-prevent
-              className="signal-corner-frame flex max-h-[92vh] w-full max-w-4xl flex-col border border-[var(--t-border-strong)] bg-[var(--t-surface)] shadow-2xl"
+              className="ios-liquid-glass flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px]"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between gap-4 border-b border-[var(--t-border)] px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center border border-[var(--t-accent)]/40 bg-[var(--t-accent-soft)] text-[var(--t-accent)]">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--t-accent-soft)] text-[var(--t-accent)]">
                     <FileText className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <h2 className="font-display text-[15px] font-bold text-[var(--t-masthead)]">
+                    <h2 className="font-display text-[16px] font-bold text-[var(--t-masthead)]">
                       Print Semester Marksheet
                     </h2>
-                    <p className="font-mono text-[11px] text-[var(--t-text-muted)]">
+                    <p className="text-[12px] text-[var(--t-text-muted)]">
                       A4 Grade Sheet Format · {semestersToPrint.length}{' '}
                       {semestersToPrint.length === 1 ? 'page' : 'pages'} ready
                     </p>
@@ -512,30 +512,30 @@ export function PrintMarksheetModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close print preview"
-                  className="inline-flex h-8 w-8 items-center justify-center border border-[var(--t-border)] text-[var(--t-text-muted)] transition-colors hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-muted)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
               {/* Semester Selector & Optional Father's Name Bar */}
-              <div className="border-b border-[var(--t-border)] bg-[var(--t-bg)] px-5 py-3.5">
+              <div className="border-b border-[var(--t-border)] bg-[var(--t-surface-alt)] px-5 py-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-mono text-[10px] tracking-[0.14em] text-[var(--t-text-muted)] uppercase">
-                      Select Semesters to Print
+                    <p className="text-[12px] font-semibold text-[var(--t-text-secondary)]">
+                      Select semesters to print
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={selectAll}
-                        className={`inline-flex h-8 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold transition-colors ${
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-all active:scale-[0.96] ${
                           allSelected
                             ? 'border-[var(--t-accent)] bg-[var(--t-accent)] text-[var(--t-accent-text)]'
-                            : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)] hover:text-[var(--t-text)]'
+                            : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)] hover:text-[var(--t-masthead)]'
                         }`}
                       >
-                        {allSelected && <Check className="h-3 w-3" aria-hidden="true" />}
+                        {allSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                         <span>All Semesters ({sortedSemesters.length})</span>
                       </button>
 
@@ -553,12 +553,12 @@ export function PrintMarksheetModal({
                                 toggleSemesterMulti(sem.semester);
                               }}
                               title="Click to print only this semester"
-                              className={`inline-flex h-8 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold transition-colors ${
+                              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-all active:scale-[0.96] ${
                                 isOnlyThis
                                   ? 'border-[var(--t-accent)] bg-[var(--t-accent)] text-[var(--t-accent-text)]'
                                   : isSelected && !allSelected
                                     ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
-                                    : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)] hover:text-[var(--t-text)]'
+                                    : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)] hover:text-[var(--t-masthead)]'
                               }`}
                             >
                               <span>Sem {sem.semester}</span>
@@ -572,7 +572,7 @@ export function PrintMarksheetModal({
                   <div className="w-full sm:w-56">
                     <label
                       htmlFor="marksheet-father-name"
-                      className="block font-mono text-[10px] tracking-[0.12em] text-[var(--t-text-muted)] uppercase"
+                      className="block text-[12px] font-semibold text-[var(--t-text-secondary)]"
                     >
                       Father&apos;s Name (Optional)
                     </label>
@@ -582,7 +582,7 @@ export function PrintMarksheetModal({
                       value={fatherName}
                       onChange={(e) => setFatherName(e.target.value)}
                       placeholder="Leave blank if not needed"
-                      className="mt-1.5 h-8 w-full border border-[var(--t-border)] bg-[var(--t-surface)] px-2.5 text-[12px] text-[var(--t-text)] placeholder:text-[var(--t-text-muted)] focus:border-[var(--t-accent)] focus:outline-none"
+                      className="pro-input mt-1.5 h-9 w-full px-3 text-[12px]"
                     />
                   </div>
                 </div>
@@ -591,13 +591,13 @@ export function PrintMarksheetModal({
               {/* Live White-Paper Marksheet Preview */}
               <div
                 data-lenis-prevent
-                className="flex-1 overflow-y-auto bg-neutral-900/80 p-4 sm:p-6"
+                className="flex-1 overflow-y-auto bg-slate-900/85 p-4 sm:p-6"
               >
                 <div className="mx-auto max-w-[740px] space-y-6">
                   {semestersToPrint.map((semRecord, idx) => (
                     <div
                       key={semRecord.semester}
-                      className="overflow-x-auto bg-white p-6 shadow-xl sm:p-9"
+                      className="overflow-x-auto rounded-md bg-white p-6 shadow-xl sm:p-9"
                     >
                       <div className="min-w-[600px]">
                         <MarksheetPage
@@ -622,21 +622,21 @@ export function PrintMarksheetModal({
 
               {/* Action Footer */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-3.5">
-                <p className="font-mono text-[11px] text-[var(--t-text-muted)]">
+                <p className="text-[12px] text-[var(--t-text-muted)]">
                   Tip: Choose &ldquo;Save as PDF&rdquo; in your print dialog · A4 Portrait
                 </p>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={onClose}
-                    className="h-9 border border-[var(--t-border)] px-4 text-[12px] font-medium text-[var(--t-text-secondary)] transition-colors hover:border-[var(--t-border-strong)] hover:text-[var(--t-text)]"
+                    className="pro-btn-secondary h-9 px-4 text-[12px]"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handlePrintNow}
-                    className="signal-cta inline-flex h-9 items-center gap-2 px-5 text-[12px] font-semibold"
+                    className="pro-btn-primary inline-flex h-9 items-center gap-2 px-5 text-[12px]"
                   >
                     <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>

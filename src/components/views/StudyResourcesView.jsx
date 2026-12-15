@@ -170,7 +170,6 @@ export function StudyResourcesView({
     });
   }, [selectedProgram, selectedSem, subjectQuery]);
 
-  // Keep a valid active subject selected inside the split-pane reader
   const displayedSubject = useMemo(() => {
     if (!selectedProgram) return null;
     if (
@@ -206,7 +205,7 @@ export function StudyResourcesView({
   };
 
   return (
-    <div className="mx-auto max-w-[1440px]">
+    <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6">
       <AnimatePresence mode="wait">
         {!selectedProgram ? (
           <motion.div
@@ -215,23 +214,21 @@ export function StudyResourcesView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
+            className="space-y-6"
           >
-            {/* Masthead Header */}
-            <section className="flex flex-col justify-between gap-5 border-b border-[var(--t-border)] px-5 py-8 sm:flex-row sm:items-end sm:px-8 lg:px-10 lg:py-10">
+            {/* iOS Large Title Header */}
+            <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <p className="text-[12px] font-semibold text-[var(--t-accent)]">
-                  Guru Gobind Singh Indraprastha University
-                </p>
-                <h1 className="mt-2 font-display text-[34px] leading-[1.08] font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[46px]">
+                <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
                   Study Resources
                 </h1>
-                <p className="mt-2 max-w-xl text-[14px] text-[var(--t-text-secondary)]">
-                  Select a programme to open the split-pane syllabus, lab manuals, revision notes, and previous year papers.
+                <p className="mt-1 max-w-xl text-[14px] text-[var(--t-text-secondary)]">
+                  Browse unit-wise syllabi, lab manuals, revision notes, and previous year questions across programmes.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative w-full sm:w-[300px]">
+                <div className="relative w-full sm:w-[290px]">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
                     aria-hidden="true"
@@ -242,24 +239,24 @@ export function StudyResourcesView({
                     onChange={(e) => setProgramQuery(e.target.value)}
                     placeholder="Search programmes or subjects…"
                     aria-label="Search programmes or subjects"
-                    className="h-10 w-full border border-[var(--t-border-strong)] bg-[var(--t-surface)] pr-3 pl-9 text-[13px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] focus:border-[var(--t-accent)] focus:outline-none"
+                    className="pro-input h-10 w-full pr-3 pl-9 text-[13px] placeholder-[var(--t-text-muted)]"
                   />
                 </div>
-                <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                <span className="font-mono text-[12px] text-[var(--t-text-muted)] tabular-nums">
                   {filteredPrograms.length} programmes
                 </span>
               </div>
             </section>
 
-            {/* Context-Aware Pinned Course Strip */}
+            {/* Context-Aware Recommended Strip */}
             {studentContext && !programQuery && (
-              <section className="border-b border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-6 sm:px-8 lg:px-10">
+              <section className="pro-card p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold text-[var(--t-accent)]">
-                      Pinned for your programme · {studentContext.program.code}
+                    <p className="text-[12px] font-medium text-[var(--t-accent)]">
+                      Recommended for your programme · {studentContext.program.code}
                     </p>
-                    <h2 className="mt-0.5 font-display text-[19px] font-bold text-[var(--t-masthead)]">
+                    <h2 className="mt-0.5 font-display text-[18px] font-bold text-[var(--t-masthead)]">
                       {studentContext.targetSem > studentContext.highestSem
                         ? `Up Next: Semester ${studentContext.targetSem}`
                         : `Semester ${studentContext.targetSem} Syllabus & PYQs`}
@@ -270,15 +267,15 @@ export function StudyResourcesView({
                     onClick={() =>
                       handleOpenProgram(studentContext.program, studentContext.targetSem)
                     }
-                    className="inline-flex h-9 items-center gap-1.5 border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-3.5 text-[12px] font-semibold text-[var(--t-masthead)] whitespace-nowrap transition-colors hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+                    className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px] font-semibold whitespace-nowrap"
                   >
-                    <span>Open {studentContext.program.code} Workspace</span>
+                    <span>Open {studentContext.program.code}</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
 
                 {studentContext.subjects.length > 0 && (
-                  <div className="mt-4 grid grid-cols-1 divide-y divide-[var(--t-border)] border border-[var(--t-border)] bg-[var(--t-bg)] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {studentContext.subjects.map((sub) => (
                       <button
                         key={`${sub.code}-${sub.name}`}
@@ -286,9 +283,9 @@ export function StudyResourcesView({
                         onClick={() =>
                           handleOpenProgram(studentContext.program, sub.semester, sub)
                         }
-                        className="group flex flex-col justify-between p-4 text-left transition-colors duration-150 hover:bg-[var(--t-surface-alt)]"
+                        className="group flex flex-col justify-between rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4 text-left transition-colors duration-150 hover:border-[var(--t-accent)]"
                       >
-                        <span className="font-mono text-[10px] text-[var(--t-text-muted)] tabular-nums">
+                        <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
                           Sem {sub.semester} · {sub.code} · {sub.credits} cr
                         </span>
                         <span className="mt-2 line-clamp-2 text-[13px] font-semibold text-[var(--t-masthead)] group-hover:text-[var(--t-accent)]">
@@ -301,24 +298,24 @@ export function StudyResourcesView({
               </section>
             )}
 
-            {/* Architectural Hairline Matrix Programme Grid */}
-            <section className="grid grid-cols-1 border-b border-[var(--t-border)] sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            {/* Programme Grid */}
+            <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {filteredPrograms.map((program) => (
                 <button
                   key={program.id}
                   type="button"
                   onClick={() => handleOpenProgram(program)}
-                  className="group flex min-h-[126px] flex-col justify-between border-r border-b border-[var(--t-border)] bg-[var(--t-bg)] p-5 text-left transition-colors duration-150 hover:bg-[var(--t-surface)]"
+                  className="pro-card group flex min-h-[118px] flex-col justify-between p-5 text-left transition-colors duration-150 hover:border-[var(--t-accent)]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[17px] font-bold tracking-tight text-[var(--t-masthead)] transition-colors duration-150 group-hover:text-[var(--t-accent)]">
+                    <span className="font-mono text-[16px] font-bold tracking-tight text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
                       {program.code}
                     </span>
-                    <span className="font-mono text-[10px] text-[var(--t-text-muted)] tabular-nums">
+                    <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
                       {program.durationSemesters} sem
                     </span>
                   </div>
-                  <span className="mt-4 line-clamp-2 text-[12px] leading-snug text-[var(--t-text-secondary)]">
+                  <span className="mt-3 line-clamp-2 text-[13px] leading-snug text-[var(--t-text-secondary)]">
                     {program.fullName}
                   </span>
                 </button>
@@ -326,16 +323,17 @@ export function StudyResourcesView({
             </section>
           </motion.div>
         ) : (
-          /* MASTER-DETAIL SPLIT-PANE SYLLABUS WORKSPACE */
+          /* MASTER-DETAIL SPLIT-PANE READER */
           <motion.div
             key={selectedProgram.id}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
+            className="space-y-5"
           >
-            {/* Programme Breadcrumb Header */}
-            <div className="flex flex-col justify-between gap-4 border-b border-[var(--t-border)] px-5 py-6 sm:px-8 lg:flex-row lg:items-end lg:px-10">
+            {/* Programme Breadcrumb & Semester Filter Bar */}
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
               <div>
                 <button
                   type="button"
@@ -343,12 +341,12 @@ export function StudyResourcesView({
                     setSelectedProgram(null);
                     setActiveSubject(null);
                   }}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--t-accent)] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--t-accent)] hover:underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>All Programmes</span>
                 </button>
-                <h1 className="mt-2 font-display text-[26px] leading-[1.12] font-bold tracking-[-0.025em] text-[var(--t-masthead)] sm:text-[34px]">
+                <h1 className="mt-1.5 font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--t-masthead)] sm:text-[30px]">
                   {selectedProgram.code} — {selectedProgram.fullName}
                 </h1>
               </div>
@@ -357,10 +355,10 @@ export function StudyResourcesView({
                 <button
                   type="button"
                   onClick={() => setSelectedSem('ALL')}
-                  className={`px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.96] ${
                     selectedSem === 'ALL'
                       ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                      : 'border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]'
+                      : 'border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
                   }`}
                 >
                   All
@@ -370,10 +368,10 @@ export function StudyResourcesView({
                     key={sem}
                     type="button"
                     onClick={() => setSelectedSem(sem)}
-                    className={`px-3 py-1.5 font-mono text-[12px] font-semibold transition-colors tabular-nums ${
+                    className={`rounded-full px-3.5 py-1.5 font-mono text-[12px] font-semibold transition-all tabular-nums active:scale-[0.96] ${
                       selectedSem === sem
                         ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
-                        : 'border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]'
+                        : 'border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
                     }`}
                   >
                     Sem {sem}
@@ -382,10 +380,10 @@ export function StudyResourcesView({
               </div>
             </div>
 
-            {/* Split-Pane Master (Left 4 cols) + Detail Reader (Right 8 cols) */}
-            <div className="grid min-h-[calc(100vh-220px)] grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-[var(--t-border)]">
-              {/* Left Subject Index Rail */}
-              <aside className="border-b border-[var(--t-border)] bg-[var(--t-surface)] lg:col-span-4 lg:border-b-0">
+            {/* Split-Pane Card */}
+            <div className="pro-card grid min-h-[560px] grid-cols-1 overflow-hidden lg:grid-cols-12 lg:divide-x lg:divide-[var(--t-border)]">
+              {/* Left Subject Index */}
+              <aside className="border-b border-[var(--t-border)] bg-[var(--t-bg)]/50 lg:col-span-4 lg:border-b-0">
                 <div className="border-b border-[var(--t-border)] p-4">
                   <div className="relative">
                     <Search
@@ -396,14 +394,17 @@ export function StudyResourcesView({
                       type="search"
                       value={subjectQuery}
                       onChange={(e) => setSubjectQuery(e.target.value)}
-                      placeholder="Filter subjects in this course…"
+                      placeholder="Filter subjects…"
                       aria-label="Filter subjects"
-                      className="h-9 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] pr-3 pl-9 text-[12px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] focus:border-[var(--t-accent)] focus:outline-none"
+                      className="pro-input h-9 w-full pr-3 pl-9 text-[12px] placeholder-[var(--t-text-muted)]"
                     />
                   </div>
                 </div>
 
-                <div className="max-h-[42vh] divide-y divide-[var(--t-border)] overflow-y-auto lg:max-h-[calc(100vh-260px)]">
+                <div
+                  className="max-h-[40vh] divide-y divide-[var(--t-border)] overflow-y-auto lg:max-h-[620px]"
+                  data-lenis-prevent
+                >
                   {filteredSubjects.length === 0 ? (
                     <p className="p-6 text-center text-[13px] text-[var(--t-text-muted)]">
                       No subjects match your filter.
@@ -419,13 +420,13 @@ export function StudyResourcesView({
                           key={`${subject.code}-${subject.name}`}
                           type="button"
                           onClick={() => handleSelectSubject(subject)}
-                          className={`flex w-full flex-col gap-1 px-5 py-3.5 text-left transition-colors duration-100 ${
+                          className={`flex w-full flex-col gap-1 px-4 py-3.5 text-left transition-colors duration-100 ${
                             isSelected
                               ? 'bg-[var(--t-accent-soft)]'
-                              : 'hover:bg-[var(--t-surface-alt)]/55'
+                              : 'hover:bg-[var(--t-surface-alt)]/60'
                           }`}
                         >
-                          <span className="font-mono text-[10px] font-medium text-[var(--t-text-muted)] tabular-nums">
+                          <span className="font-mono text-[11px] font-medium text-[var(--t-text-muted)] tabular-nums">
                             Sem {subject.semester} · {subject.code} · {subject.credits} cr
                           </span>
                           <span
@@ -444,20 +445,19 @@ export function StudyResourcesView({
                 </div>
               </aside>
 
-              {/* Right Live Subject Reader Stage */}
-              <section className="px-5 py-7 sm:px-8 lg:col-span-8 lg:px-10 lg:py-8">
+              {/* Right Subject Reader */}
+              <section className="p-5 sm:p-7 lg:col-span-8">
                 {displayedSubject ? (
                   <div>
-                    <p className="font-mono text-[11px] font-semibold text-[var(--t-accent)] tabular-nums">
+                    <p className="font-mono text-[12px] font-medium text-[var(--t-accent)] tabular-nums">
                       Semester {displayedSubject.semester} · {displayedSubject.code} ·{' '}
                       {displayedSubject.credits} Credits
                     </p>
-                    <h2 className="mt-1.5 font-display text-[26px] leading-tight font-bold tracking-[-0.025em] text-[var(--t-masthead)] sm:text-[32px]">
+                    <h2 className="mt-1 font-display text-[22px] leading-tight font-bold tracking-[-0.02em] text-[var(--t-masthead)] sm:text-[26px]">
                       {displayedSubject.name}
                     </h2>
 
-                    {/* Flush Bottom Underline Resource Tabs */}
-                    <div className="mt-6 flex flex-wrap items-center gap-6 border-b border-[var(--t-border)]">
+                    <div className="mt-5 inline-flex flex-wrap items-center gap-0.5 rounded-full bg-[var(--t-surface-alt)] p-1">
                       {RESOURCE_TABS.map((tab) => {
                         const active = activeResourceTab === tab.id;
                         return (
@@ -465,20 +465,13 @@ export function StudyResourcesView({
                             key={tab.id}
                             type="button"
                             onClick={() => setActiveResourceTab(tab.id)}
-                            className={`relative pb-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ${
+                            className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
                               active
-                                ? 'font-semibold text-[var(--t-masthead)]'
-                                : 'text-[var(--t-text-muted)] hover:text-[var(--t-text)]'
+                                ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                                : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
                             }`}
                           >
-                            <span>{tab.label}</span>
-                            {active && (
-                              <motion.span
-                                layoutId="resource-reader-tab-bar"
-                                transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                                className="absolute right-0 bottom-[-1px] left-0 h-[2px] bg-[var(--t-accent)]"
-                              />
-                            )}
+                            {tab.label}
                           </button>
                         );
                       })}
@@ -491,7 +484,7 @@ export function StudyResourcesView({
                           return (
                             <div
                               key={unit.unit}
-                              className="border border-[var(--t-border)] bg-[var(--t-surface)]"
+                              className="overflow-hidden rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)]"
                             >
                               <button
                                 type="button"
@@ -501,7 +494,7 @@ export function StudyResourcesView({
                                   )
                                 }
                                 aria-expanded={isOpen}
-                                className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-[var(--t-surface-alt)]/50"
+                                className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-[var(--t-surface-alt)]/60"
                               >
                                 <div>
                                   <span className="font-mono text-[11px] font-semibold text-[var(--t-accent)]">
@@ -520,7 +513,7 @@ export function StudyResourcesView({
                               </button>
 
                               {isOpen && (
-                                <div className="border-t border-[var(--t-border)] bg-[var(--t-bg)] px-5 py-4">
+                                <div className="border-t border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-4">
                                   <ul className="space-y-2 text-[13px] leading-relaxed text-[var(--t-text-secondary)]">
                                     {unit.topics.map((topic, i) => (
                                       <li key={i} className="flex items-start gap-2.5">
@@ -539,9 +532,9 @@ export function StudyResourcesView({
                         displayedSubject.labs.map((lab, idx) => (
                           <div
                             key={idx}
-                            className="flex items-start gap-3.5 border border-[var(--t-border)] bg-[var(--t-surface)] p-4"
+                            className="flex items-start gap-3.5 rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4"
                           >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-[var(--t-accent-soft)] text-[var(--t-accent)]">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--t-accent-soft)] text-[var(--t-accent)]">
                               <FlaskConical className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <div>
@@ -559,7 +552,7 @@ export function StudyResourcesView({
                         displayedSubject.notes.map((note, idx) => (
                           <div
                             key={idx}
-                            className="border border-[var(--t-border)] bg-[var(--t-surface)] p-5"
+                            className="rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-5"
                           >
                             <div className="flex items-center gap-2 text-[var(--t-accent)]">
                               <BookOpen className="h-4 w-4" aria-hidden="true" />
@@ -570,10 +563,10 @@ export function StudyResourcesView({
                             <p className="mt-2 text-[13px] leading-relaxed text-[var(--t-text-secondary)]">
                               {note.summary}
                             </p>
-                            <ul className="mt-3 space-y-1.5 text-[12px] text-[var(--t-text-secondary)]">
+                            <ul className="mt-3 space-y-1.5 text-[13px] text-[var(--t-text-secondary)]">
                               {note.keyPoints.map((pt, i) => (
                                 <li key={i} className="flex items-start gap-2">
-                                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--t-accent)]" />
+                                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--t-accent)]" />
                                   <span>{pt}</span>
                                 </li>
                               ))}
@@ -585,10 +578,10 @@ export function StudyResourcesView({
                         displayedSubject.pyqs.map((pyq, idx) => (
                           <div
                             key={idx}
-                            className="border border-[var(--t-border)] bg-[var(--t-surface)] p-5"
+                            className="rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-5"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--t-accent)]">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold text-[var(--t-accent)]">
                                 <FileQuestion className="h-3.5 w-3.5" aria-hidden="true" />
                                 {pyq.year}
                               </span>
@@ -606,7 +599,7 @@ export function StudyResourcesView({
                         displayedSubject.practicals.map((prac, idx) => (
                           <div
                             key={idx}
-                            className="border border-[var(--t-border)] bg-[var(--t-surface)] p-5"
+                            className="rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-5"
                           >
                             <div className="flex items-center gap-2 text-[var(--t-accent)]">
                               <Wrench className="h-4 w-4" aria-hidden="true" />
@@ -620,7 +613,7 @@ export function StudyResourcesView({
                               </span>{' '}
                               {prac.objective}
                             </p>
-                            <p className="mt-3 border border-[var(--t-border)] bg-[var(--t-bg)] px-3.5 py-2.5 text-[12px] text-[var(--t-text-secondary)]">
+                            <p className="mt-3 rounded-lg border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2.5 text-[12px] text-[var(--t-text-secondary)]">
                               <span className="font-semibold text-[var(--t-accent)]">
                                 Viva Prep:
                               </span>{' '}
@@ -632,7 +625,7 @@ export function StudyResourcesView({
                   </div>
                 ) : (
                   <p className="py-12 text-center text-[13px] text-[var(--t-text-muted)]">
-                    Select a subject on the left to read its syllabus and study materials.
+                    Select a subject on the left to view its syllabus and study materials.
                   </p>
                 )}
               </section>

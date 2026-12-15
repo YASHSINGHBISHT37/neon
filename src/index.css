@@ -2,38 +2,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
 }
 
 :root {
-  --header-height: 68px;
-  --ease-editorial: cubic-bezier(0.23, 1, 0.32, 1);
+  --header-height: 60px;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Default Flagship Edition: Emerald Signal */
-  --t-bg: #050C0D;
-  --t-surface: #0A171A;
-  --t-surface-alt: #112529;
-  --t-surface-hover: #173237;
-  --t-header-bg: rgba(5, 12, 13, 0.86);
-  --t-masthead: #E8FFF0;
-  --t-text: #E6F1EC;
-  --t-text-secondary: #B2C8BE;
-  --t-text-muted: #7B9589;
-  --t-border: #1B3438;
-  --t-border-strong: #2D5258;
-  --t-accent: #5EFF88;
-  --t-accent-hover: #43E66E;
-  --t-accent-text: #050C0D;
-  --t-accent-soft: rgba(94, 255, 136, 0.12);
-  --t-secondary: #FFDEA6;
-  --t-secondary-soft: rgba(255, 222, 166, 0.14);
-  --t-success: #5EFF88;
-  --t-warning: #FFBD4A;
-  --t-danger: #FF5C6C;
-  --t-card-shadow: none;
-  --t-btn-shadow: none;
+  /* Default Theme: iOS Light */
+  --t-bg: #F5F5F7;
+  --t-surface: #FFFFFF;
+  --t-surface-solid: #FFFFFF;
+  --t-surface-alt: #EFEFF4;
+  --t-surface-hover: #E5E5EA;
+  --t-header-bg: rgba(245, 245, 247, 0.78);
+  --t-glass-bg: rgba(255, 255, 255, 0.72);
+  --t-glass-pill-bg: #FFFFFF;
+  --t-glass-border: rgba(255, 255, 255, 0.85);
+  --t-glass-stroke: rgba(0, 0, 0, 0.08);
+  --t-glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+  --t-masthead: #1D1D1F;
+  --t-text: #1D1D1F;
+  --t-text-secondary: #515154;
+  --t-text-muted: #86868B;
+  --t-border: rgba(0, 0, 0, 0.08);
+  --t-border-strong: rgba(0, 0, 0, 0.16);
+  --t-accent: #007AFF;
+  --t-accent-hover: #0062CC;
+  --t-accent-text: #FFFFFF;
+  --t-accent-soft: rgba(0, 122, 255, 0.10);
+  --t-secondary: #5856D6;
+  --t-secondary-soft: rgba(88, 86, 214, 0.10);
+  --t-success: #28A745;
+  --t-warning: #D97706;
+  --t-danger: #D92D20;
+  --t-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
+  --t-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 @layer base {
@@ -41,19 +47,21 @@
     font-family: var(--font-sans);
     background-color: var(--t-bg);
     color: var(--t-text);
-    color-scheme: dark;
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  html:not(.dark) {
-    color-scheme: light;
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: var(--t-bg);
     color: var(--t-text);
-    letter-spacing: -0.005em;
-    transition: background-color 180ms var(--ease-editorial), color 180ms var(--ease-editorial);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 180ms var(--ease-ui), color 180ms var(--ease-ui);
   }
 
   html.lenis,
@@ -101,89 +109,120 @@
   }
 }
 
-/* Subtle architectural grid atmosphere on hero canvases */
-.signal-grid-canvas {
-  background-image:
-    radial-gradient(ellipse 70% 50% at 22% 0%, var(--t-accent-soft) 0%, transparent 65%),
-    linear-gradient(to right, var(--t-border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--t-border) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
-  background-position: top center, -1px -1px, -1px -1px;
+/* Pure, calm Apple canvas (zero gradient fog) */
+.ios-canvas {
+  background-color: var(--t-bg);
 }
 
-/* Architectural hairline surfaces */
-.arch-sheet {
-  background-color: var(--t-surface);
-  border: 1px solid var(--t-border);
+/* Refined Apple iOS 26 Liquid Glass Chrome — reserved strictly for floating nav, dock, popovers & sheets */
+.ios-liquid-glass {
+  position: relative;
+  background: var(--t-glass-bg);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--t-glass-border);
+  box-shadow: var(--t-glass-shadow), 0 0 0 0.5px var(--t-glass-stroke);
 }
 
+.ios-liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    transparent 100%
+  );
+}
+
+.dark .ios-liquid-glass::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.01) 40%,
+    transparent 100%
+  );
+}
+
+/* Active Glass Capsule inside Liquid Glass bars */
+.ios-liquid-pill {
+  background: var(--t-glass-pill-bg);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+.dark .ios-liquid-pill {
+  background: var(--t-glass-pill-bg);
+  box-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.35),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Crisp Apple Grouped Content Card — solid & razor-legible */
+.pro-card,
 .linear-panel {
   background-color: var(--t-surface);
   border: 1px solid var(--t-border);
+  border-radius: 20px;
+  box-shadow: var(--t-card-shadow);
 }
 
-/* Subtle precision corner reticle brackets inspired by technical instrumentation */
-.signal-corner-frame {
-  position: relative;
-}
-
-.signal-corner-frame::before,
-.signal-corner-frame::after {
-  content: "";
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  pointer-events: none;
-  border-color: var(--t-accent);
-  opacity: 0.72;
-}
-
-.signal-corner-frame::before {
-  top: -1px;
-  left: -1px;
-  border-top: 1.5px solid var(--t-accent);
-  border-left: 1.5px solid var(--t-accent);
-}
-
-.signal-corner-frame::after {
-  right: -1px;
-  bottom: -1px;
-  border-right: 1.5px solid var(--t-accent);
-  border-bottom: 1.5px solid var(--t-accent);
-}
-
-/* High-contrast crisp bordered signal CTA */
-.signal-cta {
-  border: 1.5px solid var(--t-accent);
+/* Flat, Crisp Native iOS Buttons (no glossy gradients) */
+.pro-btn-primary {
   background-color: var(--t-accent);
   color: var(--t-accent-text);
-  transition: background-color 160ms var(--ease-editorial), color 160ms var(--ease-editorial), transform 160ms var(--ease-editorial), box-shadow 160ms var(--ease-editorial);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: var(--t-btn-shadow);
+  transition: background-color 140ms var(--ease-ui), transform 120ms var(--ease-ui), opacity 140ms var(--ease-ui);
 }
 
-.signal-cta:hover:not(:disabled) {
+.pro-btn-primary:hover:not(:disabled) {
   background-color: var(--t-accent-hover);
-  box-shadow: 0 0 24px -6px var(--t-accent);
 }
 
-.signal-cta:active:not(:disabled) {
-  transform: translateY(1px);
+.pro-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
-.signal-cta-outline {
-  border: 1px solid var(--t-border-strong);
+.pro-btn-secondary {
   background-color: var(--t-surface);
-  color: var(--t-masthead);
-  transition: border-color 150ms var(--ease-editorial), background-color 150ms var(--ease-editorial), color 150ms var(--ease-editorial);
+  color: var(--t-text);
+  border: 1px solid var(--t-border-strong);
+  border-radius: 12px;
+  transition: background-color 140ms var(--ease-ui), border-color 140ms var(--ease-ui), transform 120ms var(--ease-ui);
 }
 
-.signal-cta-outline:hover:not(:disabled) {
+.pro-btn-secondary:hover:not(:disabled) {
+  background-color: var(--t-surface-alt);
+}
+
+.pro-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Native iOS Crisp Form Input */
+.pro-input {
+  background-color: var(--t-surface-alt);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--t-text);
+  transition: border-color 140ms var(--ease-ui), background-color 140ms var(--ease-ui), box-shadow 140ms var(--ease-ui);
+}
+
+.pro-input:hover {
+  background-color: var(--t-surface-hover);
+}
+
+.pro-input:focus {
+  background-color: var(--t-surface-solid);
   border-color: var(--t-accent);
-  color: var(--t-accent);
-  background-color: var(--t-accent-soft);
-}
-
-.linear-hairline-btn {
-  transition: border-color 150ms var(--ease-editorial), background-color 150ms var(--ease-editorial), color 150ms var(--ease-editorial);
+  box-shadow: 0 0 0 3px var(--t-accent-soft);
+  outline: none;
 }
 
 .tabular-nums {
@@ -202,26 +241,31 @@ input[type="range"].sim-slider {
 input[type="range"].sim-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 9999px;
-  background: var(--t-accent);
-  border: 2px solid var(--t-surface);
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
   cursor: pointer;
-  transition: transform 120ms var(--ease-editorial);
+  transition: transform 120ms var(--ease-ui);
 }
 
 input[type="range"].sim-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.08);
 }
 
 input[type="range"].sim-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 9999px;
-  background: var(--t-accent);
-  border: 2px solid var(--t-surface);
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
   cursor: pointer;
+}
+
+.ios-safe-bottom {
+  bottom: max(14px, env(safe-area-inset-bottom));
 }
 
 #marksheet-print-portal {
@@ -237,6 +281,7 @@ input[type="range"].sim-slider::-moz-range-thumb {
   html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -271,4 +316,3 @@ input[type="range"].sim-slider::-moz-range-thumb {
     break-after: page;
   }
 }
-

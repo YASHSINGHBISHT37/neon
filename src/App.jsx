@@ -21,10 +21,11 @@ import {
   saveUserPreferences,
   signInWithGoogle,
   signOutGoogle,
+  startPresenceTracking,
   subscribeToAuth,
   syncStudentToCloudLeaderboard,
 } from './lib/firebase';
-import { TopNav } from './components/layout/TopNav.jsx';
+import { MobileLiquidDock, TopNav } from './components/layout/TopNav.jsx';
 import { Footer } from './components/layout/Footer.jsx';
 import { LoginView } from './components/views/LoginView.jsx';
 import { ResultDashboardView } from './components/views/ResultDashboardView.jsx';
@@ -32,11 +33,12 @@ import { StudyResourcesView } from './components/views/StudyResourcesView.jsx';
 import { LeaderboardView } from './components/views/LeaderboardView.jsx';
 import { CommandPalette } from './components/ui/CommandPalette.jsx';
 import { ErrorBoundary } from './components/ui/ErrorBoundary.jsx';
+import { OfflineIndicator } from './components/ui/OfflineIndicator.jsx';
 
 const STORAGE_STUDENTS_KEY = 'ipu_result_finder_students_v2';
 const STORAGE_BOOKMARKS_KEY = 'ipu_result_finder_bookmarks_v1';
 const STORAGE_RECENT_KEY = 'ipu_result_finder_recent_v1';
-const STORAGE_THEME_KEY = 'ipu_result_finder_theme_v3';
+const STORAGE_THEME_KEY = 'ipu_result_finder_theme_v5';
 
 function safeJsonParse(raw, fallback) {
   try {
@@ -70,6 +72,13 @@ export function App() {
     localStorage.setItem(STORAGE_THEME_KEY, activeTheme.id);
   }, [activeTheme]);
 
+  const handleToggleDarkMode = useCallback(() => {
+    setThemeId((prev) => {
+      const current = getThemeEdition(prev);
+      return current.isDark ? 'ios-light' : 'ios-dark';
+    });
+  }, []);
+
   const [students, setStudents] = useState(() => {
     const stored = safeJsonParse(localStorage.getItem(STORAGE_STUDENTS_KEY), []);
     return Array.isArray(stored) ? stored.map(normalizeStudentCredits) : [];
@@ -100,6 +109,7 @@ export function App() {
   const [cloudEntries, setCloudEntries] = useState([]);
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [onlineCount, setOnlineCount] = useState(1);
   const [commandOpen, setCommandOpen] = useState(false);
   const [legalModal, setLegalModal] = useState(null);
   const [resourceDeepLink, setResourceDeepLink] = useState(null);
@@ -114,7 +124,7 @@ export function App() {
     }
 
     const lenis = new Lenis({
-      duration: 1.05,
+      duration: 1.0,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       autoRaf: true,
@@ -139,6 +149,14 @@ export function App() {
   }, [commandOpen, legalModal]);
 
   useEffect(() => {
+    const titles = {
+      login: 'IPU Result — GGSIPU Results & Analytics',
+      result: 'Analytics · IPU Result',
+      leaderboard: 'Leaderboard · IPU Result',
+      resources: 'Study Resources · IPU Result',
+    };
+    document.title = titles[activeTab] || 'IPU Result';
+
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
     } else {
@@ -172,6 +190,10 @@ export function App() {
   }, [refreshCloudLeaderboard]);
 
   useEffect(() => {
+    return startPresenceTracking(setOnlineCount);
+  }, []);
+
+  useEffect(() => {
     const unsub = subscribeToAuth((user) => {
       setFirebaseUser(user);
       if (user) {
@@ -193,7 +215,6 @@ export function App() {
     return () => unsub();
   }, []);
 
-  // Sync preferences when user is signed in
   useEffect(() => {
     if (!firebaseUser) return;
     const timer = setTimeout(() => {
@@ -206,7 +227,6 @@ export function App() {
     return () => clearTimeout(timer);
   }, [firebaseUser, bookmarks, selectedEnrollment]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K or '/' opens command palette
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -332,25 +352,29 @@ export function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex min-h-screen flex-col bg-[var(--t-bg)] text-[var(--t-text)]">
+      <div className="ios-canvas flex min-h-screen flex-col text-[var(--t-text)]">
         <TopNav
           activeTab={activeTab}
           onChangeTab={setActiveTab}
           activeTheme={activeTheme}
           onSelectTheme={setThemeId}
+          onToggleDarkMode={handleToggleDarkMode}
           firebaseUser={firebaseUser}
           authBusy={authBusy}
           onSignInGoogle={handleSignInGoogle}
           onSignOutGoogle={handleSignOutGoogle}
           onOpenCommandPalette={() => setCommandOpen(true)}
+          onlineCount={onlineCount}
         />
 
-        <main className="flex-1">
+        <main className="flex-1 pt-[62px] md:pt-[84px]">
           {activeTab === 'login' && (
             <LoginView
               onLiveStudentFetched={handleStudentFetched}
               onPdfStudentsImported={handlePdfStudentsImported}
               onOpenLegal={setLegalModal}
+              rankedStudents={rankedStudents}
+              onSelectStudent={handleSelectStudent}
             />
           )}
 
@@ -396,6 +420,10 @@ export function App() {
           editionName={activeTheme.name}
         />
 
+        <MobileLiquidDock activeTab={activeTab} onChangeTab={setActiveTab} />
+
+        <OfflineIndicator />
+
         <CommandPalette
           open={commandOpen}
           onClose={() => setCommandOpen(false)}
@@ -413,32 +441,34 @@ export function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
+              transition={{ duration: 0.16 }}
               role="dialog"
               aria-modal="true"
               aria-label={
                 legalModal === 'terms' ? 'Terms of Service' : 'Privacy Policy'
               }
               onClick={() => setLegalModal(null)}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 backdrop-blur-md sm:items-center sm:p-4"
             >
               <motion.div
-                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                initial={{ opacity: 0, y: 24, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                transition={{ duration: 0.16 }}
+                exit={{ opacity: 0, y: 16, scale: 0.97 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                 onClick={(e) => e.stopPropagation()}
                 data-lenis-prevent
-                className="signal-corner-frame w-full max-w-lg border border-[var(--t-border-strong)] bg-[var(--t-surface)] p-6 shadow-2xl"
+                className="ios-liquid-glass w-full max-w-lg rounded-[28px] p-6"
               >
+                <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--t-border-strong)] sm:hidden" />
+
                 <div className="flex items-start justify-between gap-4 border-b border-[var(--t-border)] pb-4">
                   <div>
-                    <h2 className="font-display text-[18px] font-bold text-[var(--t-masthead)]">
+                    <h2 className="font-display text-[19px] font-bold text-[var(--t-masthead)]">
                       {legalModal === 'terms'
                         ? 'Terms of Service'
                         : 'Privacy Policy'}
                     </h2>
-                    <p className="mt-0.5 font-mono text-[11px] text-[var(--t-text-muted)]">
+                    <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
                       IPU Result Finder · Independent Student Utility
                     </p>
                   </div>
@@ -446,13 +476,13 @@ export function App() {
                     type="button"
                     onClick={() => setLegalModal(null)}
                     aria-label="Close dialog"
-                    className="inline-flex h-8 w-8 items-center justify-center border border-[var(--t-border)] text-[var(--t-text-muted)] transition-colors hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="mt-4 space-y-3 text-[13px] leading-relaxed text-[var(--t-text-secondary)]">
+                <div className="mt-4 space-y-3 text-[14px] leading-relaxed text-[var(--t-text-secondary)]">
                   {legalModal === 'terms' ? (
                     <>
                       <p>
@@ -473,8 +503,11 @@ export function App() {
                       <p>
                         Your portal password is SHA-256 hashed locally inside
                         your browser before forwarding a single session request
-                        to <span className="font-mono text-[12px] text-[var(--t-text)]">examweb.ggsipu.ac.in</span>.
-                        Passwords are never stored or logged.
+                        to{' '}
+                        <span className="font-mono text-[12px] text-[var(--t-text)]">
+                          examweb.ggsipu.ac.in
+                        </span>
+                        . Passwords are never stored or logged.
                       </p>
                       <p>
                         Parsed semester records stay in your browser&apos;s local
@@ -486,13 +519,13 @@ export function App() {
                   )}
                 </div>
 
-                <div className="mt-6 flex justify-end border-t border-[var(--t-border)] pt-4">
+                <div className="mt-6 flex justify-end">
                   <button
                     type="button"
                     onClick={() => setLegalModal(null)}
-                    className="signal-cta h-9 px-4 text-[12px] font-semibold"
+                    className="pro-btn-primary h-10 px-6 text-[13px] font-semibold"
                   >
-                    Understood
+                    Done
                   </button>
                 </div>
               </motion.div>

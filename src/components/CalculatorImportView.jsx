@@ -195,27 +195,27 @@ export function CalculatorImportView({
 
   return (
     <div className="space-y-6">
-      {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Header & Mode Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-[var(--t-masthead)]">
+          <h2 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[var(--t-masthead)]">
             {mode === 'calculator'
-              ? 'GGSIPU SGPA & Target CGPA Calculator'
-              : 'Paste Official Transcript'}
-          </h1>
-          <p className="mt-0.5 text-xs text-[var(--t-text-secondary)]">
-            Follows the official GGSIPU 10-point CBCS grading scale.
+              ? 'SGPA & Target CGPA Calculator'
+              : 'Manual Transcript Import'}
+          </h2>
+          <p className="mt-0.5 text-[13px] text-[var(--t-text-secondary)]">
+            Calculated using the official GGSIPU 10-point CBCS grading scale.
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-[var(--t-border)] bg-[var(--t-surface)] p-0.5">
+        <div className="ios-liquid-glass inline-flex rounded-full p-1">
           <button
             type="button"
             onClick={() => setMode('calculator')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-full px-4 py-1.5 text-[12px] font-semibold transition-colors ${
               mode === 'calculator'
-                ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
-                : 'text-[var(--t-text-secondary)]'
+                ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
             }`}
           >
             SGPA Calculator
@@ -223,10 +223,10 @@ export function CalculatorImportView({
           <button
             type="button"
             onClick={() => setMode('import')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-full px-4 py-1.5 text-[12px] font-semibold transition-colors ${
               mode === 'import'
-                ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
-                : 'text-[var(--t-text-secondary)]'
+                ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
             }`}
           >
             Paste Transcript
@@ -237,15 +237,20 @@ export function CalculatorImportView({
       {mode === 'calculator' ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           {/* Interactive Marks Table */}
-          <section className="linear-panel rounded-lg p-5 xl:col-span-8">
-            <div className="flex items-center justify-between gap-2 pb-4">
-              <h2 className="font-display text-lg font-semibold text-[var(--t-masthead)]">
-                Semester Subjects
-              </h2>
+          <section className="pro-card rounded-xl p-5 sm:p-6 xl:col-span-8">
+            <div className="flex items-center justify-between gap-3 pb-4">
+              <div>
+                <h3 className="font-display text-[15px] font-semibold text-[var(--t-masthead)]">
+                  Semester Subjects
+                </h3>
+                <p className="text-[12px] text-[var(--t-text-muted)]">
+                  Enter credits and marks out of 100 to compute live SGPA.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--t-accent)] px-3 text-xs font-semibold text-[var(--t-accent-text)] hover:bg-[var(--t-accent-hover)]"
+                className="pro-btn-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add Subject</span>
@@ -253,16 +258,16 @@ export function CalculatorImportView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[580px] border-collapse text-xs">
+              <table className="w-full min-w-[580px] border-collapse text-[13px]">
                 <thead>
-                  <tr className="border-b border-[var(--t-border)] text-left text-[11px] font-semibold text-[var(--t-text-muted)] uppercase">
-                    <th className="py-2 pr-2">Code</th>
-                    <th className="px-2 py-2">Subject</th>
-                    <th className="w-16 px-2 py-2">Cr</th>
-                    <th className="w-20 px-2 py-2">Int</th>
-                    <th className="w-20 px-2 py-2">Ext</th>
-                    <th className="px-2 py-2 text-right">Grade</th>
-                    <th className="w-8 py-2 pl-2" />
+                  <tr className="border-b border-[var(--t-border)] text-left text-[12px] font-medium text-[var(--t-text-muted)]">
+                    <th className="py-2.5 pr-2">Code</th>
+                    <th className="px-2 py-2.5">Subject</th>
+                    <th className="w-16 px-2 py-2.5">Credits</th>
+                    <th className="w-20 px-2 py-2.5">Internal</th>
+                    <th className="w-20 px-2 py-2.5">External</th>
+                    <th className="px-2 py-2.5 text-right">Grade</th>
+                    <th className="w-9 py-2.5 pl-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--t-border)]">
@@ -271,7 +276,7 @@ export function CalculatorImportView({
                     const grade = getGGSIPUGrade(total);
                     return (
                       <tr key={row.id}>
-                        <td className="py-2 pr-2">
+                        <td className="py-2.5 pr-2">
                           <input
                             type="text"
                             value={row.code}
@@ -279,10 +284,10 @@ export function CalculatorImportView({
                               handleUpdateRow(row.id, 'code', e.target.value)
                             }
                             placeholder="CIC-303"
-                            className="h-9 w-24 rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 font-mono text-xs text-[var(--t-text)]"
+                            className="pro-input h-9 w-24 px-2.5 font-mono text-[12px]"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td className="px-2 py-2.5">
                           <input
                             type="text"
                             value={row.name}
@@ -290,10 +295,10 @@ export function CalculatorImportView({
                               handleUpdateRow(row.id, 'name', e.target.value)
                             }
                             placeholder="Subject name"
-                            className="h-9 w-full rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 text-xs text-[var(--t-text)]"
+                            className="pro-input h-9 w-full px-2.5 text-[13px]"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td className="px-2 py-2.5">
                           <input
                             type="number"
                             min={1}
@@ -302,10 +307,10 @@ export function CalculatorImportView({
                             onChange={(e) =>
                               handleUpdateRow(row.id, 'credits', e.target.value)
                             }
-                            className="h-9 w-16 rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2 font-mono text-xs text-[var(--t-text)] tabular-nums"
+                            className="pro-input h-9 w-16 px-2 font-mono text-[12px] tabular-nums"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td className="px-2 py-2.5">
                           <input
                             type="number"
                             min={0}
@@ -314,10 +319,10 @@ export function CalculatorImportView({
                             onChange={(e) =>
                               handleUpdateRow(row.id, 'internal', e.target.value)
                             }
-                            className="h-9 w-20 rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2 font-mono text-xs text-[var(--t-text)] tabular-nums"
+                            className="pro-input h-9 w-20 px-2 font-mono text-[12px] tabular-nums"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td className="px-2 py-2.5">
                           <input
                             type="number"
                             min={0}
@@ -326,13 +331,13 @@ export function CalculatorImportView({
                             onChange={(e) =>
                               handleUpdateRow(row.id, 'external', e.target.value)
                             }
-                            className="h-9 w-20 rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2 font-mono text-xs text-[var(--t-text)] tabular-nums"
+                            className="pro-input h-9 w-20 px-2 font-mono text-[12px] tabular-nums"
                           />
                         </td>
-                        <td className="px-2 py-2 text-right font-mono font-semibold text-[var(--t-masthead)] tabular-nums">
+                        <td className="px-2 py-2.5 text-right font-mono text-[13px] font-semibold text-[var(--t-masthead)] tabular-nums">
                           {total > 0 ? `${total} (${grade.grade})` : '—'}
                         </td>
-                        <td className="py-2 pl-2 text-right">
+                        <td className="py-2.5 pl-2 text-right">
                           {rows.length > 1 && (
                             <button
                               type="button"
@@ -342,7 +347,7 @@ export function CalculatorImportView({
                                 )
                               }
                               aria-label="Remove row"
-                              className="text-[var(--t-text-muted)] hover:text-[var(--t-danger)]"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--t-text-muted)] transition-colors hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-danger)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -358,26 +363,29 @@ export function CalculatorImportView({
 
           {/* Computed Summary + Target CGPA + Grade Scale */}
           <div className="space-y-4 xl:col-span-4">
-            <section className="linear-panel rounded-lg p-5">
-              <p className="text-xs font-medium text-[var(--t-text-muted)]">
+            <section className="pro-card rounded-xl p-5">
+              <p className="text-[12px] font-medium text-[var(--t-text-muted)]">
                 Calculated SGPA
               </p>
-              <p className="mt-1 font-mono text-4xl font-semibold text-[var(--t-accent)] tabular-nums">
+              <p className="mt-1.5 font-mono text-[34px] font-semibold leading-none text-[var(--t-accent)] tabular-nums">
                 {calcResult.sgpa.toFixed(2)}
               </p>
-              <p className="mt-1 font-mono text-xs text-[var(--t-text-secondary)] tabular-nums">
+              <p className="mt-2 font-mono text-[12px] text-[var(--t-text-secondary)] tabular-nums">
                 CBCS {calcResult.cbcsPct.toFixed(1)}% · {calcResult.earnedCredits}/
-                {calcResult.totalCredits} cr
+                {calcResult.totalCredits} credits
               </p>
             </section>
 
-            <section className="linear-panel rounded-lg p-5">
-              <h2 className="font-display text-base font-semibold text-[var(--t-masthead)]">
+            <section className="pro-card rounded-xl p-5">
+              <h3 className="font-display text-[15px] font-semibold text-[var(--t-masthead)]">
                 Target CGPA Planner
-              </h2>
-              <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+              </h3>
+              <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
+                Find the SGPA required next semester to hit your goal.
+              </p>
+              <div className="mt-3.5 grid grid-cols-2 gap-3 text-[12px]">
                 <label className="block">
-                  <span className="text-[11px] text-[var(--t-text-muted)]">
+                  <span className="font-medium text-[var(--t-text-secondary)]">
                     Current CGPA
                   </span>
                   <input
@@ -386,11 +394,11 @@ export function CalculatorImportView({
                     value={currentCgpa}
                     onChange={(e) => setCurrentCgpa(e.target.value)}
                     placeholder="e.g. 8.2"
-                    className="mt-1 h-9 w-full rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 font-mono text-xs text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-2.5 font-mono text-[12px]"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] text-[var(--t-text-muted)]">
+                  <span className="font-medium text-[var(--t-text-secondary)]">
                     Credits Done
                   </span>
                   <input
@@ -398,22 +406,22 @@ export function CalculatorImportView({
                     value={completedCredits}
                     onChange={(e) => setCompletedCredits(e.target.value)}
                     placeholder="e.g. 66"
-                    className="mt-1 h-9 w-full rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 font-mono text-xs text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-2.5 font-mono text-[12px]"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] text-[var(--t-text-muted)]">
+                  <span className="font-medium text-[var(--t-text-secondary)]">
                     Next Sem Credits
                   </span>
                   <input
                     type="number"
                     value={upcomingCredits}
                     onChange={(e) => setUpcomingCredits(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 font-mono text-xs text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-2.5 font-mono text-[12px]"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] text-[var(--t-text-muted)]">
+                  <span className="font-medium text-[var(--t-text-secondary)]">
                     Target CGPA
                   </span>
                   <input
@@ -422,32 +430,34 @@ export function CalculatorImportView({
                     value={targetCgpa}
                     onChange={(e) => setTargetCgpa(e.target.value)}
                     placeholder="e.g. 8.5"
-                    className="mt-1 h-9 w-full rounded-md border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 font-mono text-xs text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-2.5 font-mono text-[12px]"
                   />
                 </label>
               </div>
               {targetAnalysis && (
-                <p className="mt-3 rounded-lg bg-[var(--t-surface-alt)] px-3 py-2 text-xs text-[var(--t-text)]">
+                <div className="mt-3.5 rounded-lg border border-[var(--t-border)] bg-[var(--t-surface-alt)] px-3 py-2.5 text-[12px] text-[var(--t-text)]">
                   Required next SGPA:{' '}
                   <strong className="font-mono text-[var(--t-accent)] tabular-nums">
                     {targetAnalysis.required.toFixed(2)}
                   </strong>{' '}
-                  {targetAnalysis.achievable
-                    ? '(Achievable)'
-                    : '(Above 10.0 ceiling)'}
-                </p>
+                  <span className="text-[var(--t-text-muted)]">
+                    {targetAnalysis.achievable
+                      ? '· Achievable'
+                      : '· Exceeds 10.0 ceiling'}
+                  </span>
+                </div>
               )}
             </section>
 
-            <section className="linear-panel rounded-lg p-5">
-              <h2 className="font-display text-base font-semibold text-[var(--t-masthead)]">
+            <section className="pro-card rounded-xl p-5">
+              <h3 className="font-display text-[15px] font-semibold text-[var(--t-masthead)]">
                 GGSIPU CBCS Grading Scale
-              </h2>
-              <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
+              </h3>
+              <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px]">
                 {GGSIPU_GRADE_TABLE.map((g) => (
                   <div
                     key={g.grade}
-                    className="flex items-center justify-between rounded-md bg-[var(--t-bg)] px-2.5 py-1.5 font-mono"
+                    className="flex items-center justify-between rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-2.5 py-1.5 font-mono"
                   >
                     <span className="font-semibold text-[var(--t-text)]">
                       {g.grade} ({g.points})
@@ -462,11 +472,11 @@ export function CalculatorImportView({
       ) : (
         <form
           onSubmit={handleImportSubmit}
-          className="max-w-3xl space-y-4 linear-panel rounded-lg p-6"
+          className="pro-card max-w-3xl space-y-5 rounded-xl p-5 sm:p-6"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[var(--t-text)]">
+              <label className="block text-[12px] font-semibold text-[var(--t-text)]">
                 Enrollment Number (11 digits)
               </label>
               <input
@@ -477,11 +487,11 @@ export function CalculatorImportView({
                   setImportEnrollment(e.target.value.replace(/\D/g, ''))
                 }
                 placeholder="e.g. 03990302024"
-                className="mt-1 h-10 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-3 font-mono text-sm text-[var(--t-text)]"
+                className="pro-input mt-1.5 h-10 w-full px-3 font-mono text-[13px]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--t-text)]">
+              <label className="block text-[12px] font-semibold text-[var(--t-text)]">
                 Student Name
               </label>
               <input
@@ -489,11 +499,11 @@ export function CalculatorImportView({
                 value={importName}
                 onChange={(e) => setImportName(e.target.value)}
                 placeholder="Full name as on marksheet"
-                className="mt-1 h-10 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-3 text-sm text-[var(--t-text)]"
+                className="pro-input mt-1.5 h-10 w-full px-3 text-[13px]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--t-text)]">
+              <label className="block text-[12px] font-semibold text-[var(--t-text)]">
                 Semester
               </label>
               <input
@@ -502,11 +512,11 @@ export function CalculatorImportView({
                 max={12}
                 value={importSemester}
                 onChange={(e) => setImportSemester(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-3 font-mono text-sm text-[var(--t-text)]"
+                className="pro-input mt-1.5 h-10 w-full px-3 font-mono text-[13px]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--t-text)]">
+              <label className="block text-[12px] font-semibold text-[var(--t-text)]">
                 Exam Session
               </label>
               <input
@@ -514,13 +524,13 @@ export function CalculatorImportView({
                 value={importSession}
                 onChange={(e) => setImportSession(e.target.value)}
                 placeholder="e.g. Dec 2024"
-                className="mt-1 h-10 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] px-3 text-sm text-[var(--t-text)]"
+                className="pro-input mt-1.5 h-10 w-full px-3 text-[13px]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--t-text)]">
+            <label className="block text-[12px] font-semibold text-[var(--t-text)]">
               Subjects (one per line: Code, Subject Name, Credits, Internal, External)
             </label>
             <textarea
@@ -530,25 +540,25 @@ export function CalculatorImportView({
               placeholder={
                 'BCA101T, Programming Fundamentals using C, 4, 24, 66\nBCA103T, Mathematics I, 4, 22, 60'
               }
-              className="mt-1.5 w-full rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] p-3 font-mono text-xs text-[var(--t-text)] placeholder-[var(--t-text-muted)]"
+              className="pro-input mt-1.5 w-full p-3 font-mono text-[12px]"
             />
-            <p className="mt-1 text-[11px] text-[var(--t-text-muted)]">
+            <p className="mt-1.5 text-[12px] text-[var(--t-text-muted)]">
               Detected {parsedImportSubjects.length} valid subject row(s).
             </p>
           </div>
 
           {importError && (
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--t-danger)]/35 bg-[var(--t-accent-soft)] px-3 py-2 text-xs font-medium text-[var(--t-danger)]">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--t-danger)]/30 bg-[var(--t-danger)]/5 px-3.5 py-2.5 text-[12px] font-medium text-[var(--t-danger)]">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{importError}</span>
             </div>
           )}
 
           <button
             type="submit"
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--t-accent)] px-5 text-xs font-semibold text-[var(--t-accent-text)] transition-colors hover:bg-[var(--t-accent-hover)]"
+            className="pro-btn-primary inline-flex h-10 items-center gap-2 px-5 text-[13px]"
           >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            <Upload className="h-4 w-4" aria-hidden="true" />
             <span>Import into Dashboard</span>
           </button>
         </form>

@@ -240,64 +240,47 @@ export function LeaderboardView({
   const tooltipStyle = {
     backgroundColor: activeTheme.chart.tooltipBg,
     borderColor: activeTheme.chart.tooltipBorder,
-    borderRadius: '2px',
+    borderRadius: '8px',
     fontSize: '12px',
     color: activeTheme.chart.tooltipText,
   };
 
   return (
-    <div className="mx-auto max-w-[1440px]">
-      {/* Architectural Masthead Banner */}
-      <section className="flex flex-col justify-between gap-5 border-b border-[var(--t-border)] px-5 py-8 sm:flex-row sm:items-end sm:px-8 lg:px-10 lg:py-10">
+    <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-6 sm:px-6">
+      {/* iOS Large Title Header */}
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-[12px] font-semibold text-[var(--t-accent)]">
-            Live Cohort Standings
-          </p>
-          <h1 className="mt-2 font-display text-[34px] leading-[1.08] font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[46px]">
+          <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
             Leaderboard
           </h1>
-          <p className="mt-2 max-w-xl text-[14px] text-[var(--t-text-secondary)]">
-            Automatically updated as students verify transcripts from the GGSIPU portal. Click any row to peek or compare head-to-head.
+          <p className="mt-1 max-w-xl text-[14px] text-[var(--t-text-secondary)]">
+            Updated automatically as students verify results. Tap any student to inspect or compare head-to-head.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex border border-[var(--t-border-strong)] bg-[var(--t-surface)] p-0.5">
+          <div className="ios-liquid-glass inline-flex rounded-full p-1">
             <button
               type="button"
               onClick={() => setMetricMode('cgpa')}
-              className={`relative px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+              className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
                 metricMode === 'cgpa'
-                  ? 'text-[var(--t-bg)]'
-                  : 'text-[var(--t-text-muted)] hover:text-[var(--t-text)]'
+                  ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
               }`}
             >
-              {metricMode === 'cgpa' && (
-                <motion.span
-                  layoutId="leaderboard-metric-pill"
-                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-                  className="absolute inset-0 bg-[var(--t-masthead)]"
-                />
-              )}
-              <span className="relative z-10">CGPA</span>
+              CGPA
             </button>
             <button
               type="button"
               onClick={() => setMetricMode('latestSgpa')}
-              className={`relative px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+              className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
                 metricMode === 'latestSgpa'
-                  ? 'text-[var(--t-bg)]'
-                  : 'text-[var(--t-text-muted)] hover:text-[var(--t-text)]'
+                  ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                  : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
               }`}
             >
-              {metricMode === 'latestSgpa' && (
-                <motion.span
-                  layoutId="leaderboard-metric-pill"
-                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-                  className="absolute inset-0 bg-[var(--t-masthead)]"
-                />
-              )}
-              <span className="relative z-10">Latest SGPA</span>
+              Latest SGPA
             </button>
           </div>
 
@@ -305,18 +288,18 @@ export function LeaderboardView({
             <button
               type="button"
               onClick={() => handleOpenCompareFor(entries[0].enrollmentNo)}
-              className="inline-flex h-9 items-center gap-1.5 border border-[var(--t-border-strong)] bg-[var(--t-surface)] px-3.5 text-[12px] font-semibold text-[var(--t-masthead)] whitespace-nowrap transition-colors duration-150 hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+              className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-4 text-[12px] font-semibold whitespace-nowrap"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Head-to-Head Compare</span>
+              <span>Compare Peers</span>
             </button>
           )}
         </div>
       </section>
 
-      {/* Architectural Top-3 Podium Strip (Unboxed Hairline Band) */}
+      {/* Top 3 Performers Cards */}
       {podium.length === 3 && (
-        <section className="grid grid-cols-1 divide-y divide-[var(--t-border)] border-b border-[var(--t-border)] bg-[var(--t-surface)] md:grid-cols-3 md:divide-x md:divide-y-0">
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {podium.map((entry, idx) => {
             const score = metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa;
             const isLeader = idx === 0;
@@ -325,31 +308,31 @@ export function LeaderboardView({
                 key={entry.enrollmentNo}
                 type="button"
                 onClick={() => setActiveProfileId(entry.enrollmentNo)}
-                className="group flex flex-col justify-between px-5 py-6 text-left transition-colors duration-150 hover:bg-[var(--t-surface-alt)] sm:px-8"
+                className="pro-card group flex flex-col justify-between p-5 text-left transition-colors duration-150 hover:border-[var(--t-accent)]"
               >
-                <div className="flex w-full items-center justify-between gap-2">
+                <div className="flex w-full items-center justify-between gap-2 text-[12px]">
                   <span
-                    className={`font-mono text-[12px] font-bold tabular-nums ${
+                    className={`font-mono font-bold tabular-nums ${
                       isLeader ? 'text-[var(--t-accent)]' : 'text-[var(--t-text-muted)]'
                     }`}
                   >
-                    RANK 0{idx + 1}
+                    Rank #{idx + 1}
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                  <span className="truncate text-[var(--t-text-muted)]">
                     {entry.instituteShort} · {entry.programName}
                   </span>
                 </div>
 
-                <div className="mt-5 flex items-baseline justify-between gap-3">
+                <div className="mt-4 flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[19px] font-bold text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
+                    <p className="truncate font-display text-[17px] font-bold text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
                       {entry.name}
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
                       {entry.enrollmentNo} · {entry.percentage.toFixed(1)}%
                     </p>
                   </div>
-                  <span className="shrink-0 font-display text-[32px] leading-none font-bold tracking-[-0.03em] text-[var(--t-masthead)] tabular-nums">
+                  <span className="shrink-0 font-display text-[28px] leading-none font-bold tracking-[-0.03em] text-[var(--t-masthead)] tabular-nums">
                     {score.toFixed(2)}
                   </span>
                 </div>
@@ -359,202 +342,201 @@ export function LeaderboardView({
         </section>
       )}
 
-      {/* Search & Filter Control Ribbon */}
-      <div className="flex flex-col justify-between gap-3 border-b border-[var(--t-border)] px-5 py-4 sm:flex-row sm:items-center sm:px-8 lg:px-10">
-        <div className="relative w-full max-w-md">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by student name, enrollment number, or institute…"
-            aria-label="Search leaderboard"
-            className="h-9 w-full border border-[var(--t-border-strong)] bg-[var(--t-surface)] pr-3 pl-9 text-[13px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] transition-colors duration-150 focus:border-[var(--t-accent)] focus:outline-none"
-          />
-        </div>
+      {/* Main Directory Card */}
+      <section className="pro-card overflow-hidden">
+        {/* Search & Filter Bar */}
+        <div className="flex flex-col justify-between gap-3 border-b border-[var(--t-border)] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+          <div className="relative w-full max-w-md">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search student name, enrollment number, or institute…"
+              aria-label="Search leaderboard"
+              className="pro-input h-9 w-full pr-3 pl-9 text-[13px] placeholder-[var(--t-text-muted)]"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--t-text-muted)]">
-          {institutes.length > 2 &&
-            institutes.map((inst) => {
-              const active = selectedInstitute === inst;
-              return (
-                <button
-                  key={inst}
-                  type="button"
-                  onClick={() => setSelectedInstitute(inst)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
-                    active
-                      ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                      : 'border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]'
-                  }`}
-                >
-                  {inst}
-                </button>
-              );
-            })}
-          <span className="font-mono text-[11px] tabular-nums">
-            {filteredEntries.length} {filteredEntries.length === 1 ? 'student' : 'students'}
-          </span>
-        </div>
-      </div>
-
-      {/* Main Full-Width Hairline Directory */}
-      {entries.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.16 }}
-          className="mx-auto max-w-xl px-5 py-20 text-center"
-        >
-          <Trophy className="mx-auto h-7 w-7 text-[var(--t-accent)]" aria-hidden="true" />
-          <h2 className="mt-4 font-display text-[26px] font-bold tracking-[-0.025em] text-[var(--t-masthead)]">
-            No students ranked yet
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-[14px] text-[var(--t-text-secondary)]">
-            Sign in through the IPU Portal or import an official GGSIPU Result PDF to publish the first verified score on this leaderboard.
-          </p>
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="mt-6 inline-flex h-10 items-center gap-2 bg-[var(--t-accent)] px-5 text-[13px] font-semibold text-[var(--t-accent-text)] transition-colors duration-150 hover:bg-[var(--t-accent-hover)]"
-          >
-            <Globe className="h-4 w-4" aria-hidden="true" />
-            <span>Sign in to IPU Portal</span>
-          </button>
-        </motion.div>
-      ) : filteredEntries.length === 0 ? (
-        <div className="px-5 py-16 text-center">
-          <p className="text-[14px] font-medium text-[var(--t-text)]">
-            No students match “{searchQuery}”.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedInstitute('ALL');
-            }}
-            className="mt-2 text-[12px] font-semibold text-[var(--t-accent)] hover:underline"
-          >
-            Clear filters
-          </button>
-        </div>
-      ) : (
-        <div className="divide-y divide-[var(--t-border)]">
-          {filteredEntries.map((entry, idx) => {
-            const globalRank =
-              entries.findIndex((e) => e.enrollmentNo === entry.enrollmentNo) + 1;
-            const isCurrentUser = currentUserEnrollment === entry.enrollmentNo;
-            const score = metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa;
-            const barWidth = Math.max(8, Math.min(100, (score / 10) * 100));
-
-            return (
-              <motion.div
-                key={entry.enrollmentNo}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.14, delay: Math.min(idx * 0.015, 0.14) }}
-                onClick={() => setActiveProfileId(entry.enrollmentNo)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setActiveProfileId(entry.enrollmentNo);
-                  }
-                }}
-                className={`group flex cursor-pointer items-center justify-between gap-4 px-5 py-4 transition-colors duration-100 hover:bg-[var(--t-surface)] sm:px-8 lg:px-10 ${
-                  isCurrentUser ? 'bg-[var(--t-accent-soft)]/50' : ''
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-4">
-                  <span
-                    className={`w-10 shrink-0 font-mono text-[13px] font-bold tabular-nums ${
-                      globalRank <= 3
-                        ? 'text-[var(--t-accent)]'
-                        : 'text-[var(--t-text-muted)]'
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--t-text-muted)]">
+            {institutes.length > 2 &&
+              institutes.map((inst) => {
+                const active = selectedInstitute === inst;
+                return (
+                  <button
+                    key={inst}
+                    type="button"
+                    onClick={() => setSelectedInstitute(inst)}
+                    className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-all active:scale-[0.96] ${
+                      active
+                        ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
+                        : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
                     }`}
                   >
-                    #{String(globalRank).padStart(2, '0')}
-                  </span>
-
-                  <span
-                    aria-hidden="true"
-                    className="hidden h-9 w-9 shrink-0 items-center justify-center border border-[var(--t-border)] bg-[var(--t-surface)] font-mono text-[11px] font-semibold text-[var(--t-masthead)] sm:flex"
-                  >
-                    {getInitials(entry.name)}
-                  </span>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-display text-[15px] font-semibold text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
-                        {entry.name}
-                      </p>
-                      {isCurrentUser && (
-                        <span className="font-mono text-[10px] font-bold text-[var(--t-accent)] uppercase">
-                          You
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[12px] text-[var(--t-text-muted)]">
-                      {entry.instituteShort} · {entry.programName}
-                      <span className="hidden sm:inline">
-                        {' '}
-                        · <span className="font-mono tabular-nums">{entry.enrollmentNo}</span>
-                      </span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-5">
-                  {/* Inline relative score bar on desktop */}
-                  <div className="hidden w-28 md:block">
-                    <div className="h-1.5 w-full overflow-hidden bg-[var(--t-surface-alt)]">
-                      <div
-                        className="h-full transition-all duration-300"
-                        style={{
-                          width: `${barWidth}%`,
-                          backgroundColor:
-                            globalRank === 1
-                              ? activeTheme.vars.accent
-                              : activeTheme.chart.primary,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {entries.length >= 2 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenCompareFor(entry.enrollmentNo);
-                      }}
-                      className="hidden h-8 items-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-surface)] px-2.5 text-[11px] font-semibold text-[var(--t-text-secondary)] transition-colors duration-150 hover:border-[var(--t-accent)] hover:text-[var(--t-accent)] sm:inline-flex"
-                    >
-                      <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
-                      <span>Compare</span>
-                    </button>
-                  )}
-
-                  <div className="w-20 text-right">
-                    <p className="font-display text-[20px] leading-none font-bold text-[var(--t-masthead)] tabular-nums">
-                      {score.toFixed(2)}
-                    </p>
-                    <p className="mt-1 font-mono text-[10px] text-[var(--t-text-muted)] tabular-nums">
-                      {entry.percentage.toFixed(1)}%
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
+                    {inst}
+                  </button>
+                );
+              })}
+            <span className="ml-1 font-mono text-[11px] tabular-nums">
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'student' : 'students'}
+            </span>
+          </div>
         </div>
-      )}
 
-      {/* Right Slide-Over Profile Peek Drawer */}
+        {/* Rows */}
+        {entries.length === 0 ? (
+          <div className="mx-auto max-w-md px-6 py-16 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--t-accent-soft)] text-[var(--t-accent)]">
+              <Trophy className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 font-display text-[20px] font-bold text-[var(--t-masthead)]">
+              No students ranked yet
+            </h2>
+            <p className="mt-2 text-[14px] text-[var(--t-text-secondary)]">
+              Sign in through the IPU Portal or import a result PDF to appear on the cohort leaderboard.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="pro-btn-primary mt-6 inline-flex h-10 items-center gap-2 px-5 text-[13px] font-semibold"
+            >
+              <Globe className="h-4 w-4" aria-hidden="true" />
+              <span>Sign in to IPU Portal</span>
+            </button>
+          </div>
+        ) : filteredEntries.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className="text-[14px] font-medium text-[var(--t-text)]">
+              No students match “{searchQuery}”.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedInstitute('ALL');
+              }}
+              className="mt-2 text-[13px] font-semibold text-[var(--t-accent)] hover:underline"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--t-border)]">
+            {filteredEntries.map((entry, idx) => {
+              const globalRank =
+                entries.findIndex((e) => e.enrollmentNo === entry.enrollmentNo) + 1;
+              const isCurrentUser = currentUserEnrollment === entry.enrollmentNo;
+              const score = metricMode === 'cgpa' ? entry.cgpa : entry.latestSgpa;
+              const barWidth = Math.max(8, Math.min(100, (score / 10) * 100));
+
+              return (
+                <motion.div
+                  key={entry.enrollmentNo}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.14, delay: Math.min(idx * 0.012, 0.12) }}
+                  onClick={() => setActiveProfileId(entry.enrollmentNo)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveProfileId(entry.enrollmentNo);
+                    }
+                  }}
+                  className={`group flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5 transition-colors duration-100 hover:bg-[var(--t-surface-alt)]/55 sm:px-6 ${
+                    isCurrentUser ? 'bg-[var(--t-accent-soft)]/50' : ''
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className={`w-9 shrink-0 font-mono text-[13px] font-bold tabular-nums ${
+                        globalRank <= 3
+                          ? 'text-[var(--t-accent)]'
+                          : 'text-[var(--t-text-muted)]'
+                      }`}
+                    >
+                      #{String(globalRank).padStart(2, '0')}
+                    </span>
+
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--t-surface-alt)] font-mono text-[11px] font-semibold text-[var(--t-masthead)] sm:flex"
+                    >
+                      {getInitials(entry.name)}
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-[14px] font-semibold text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
+                          {entry.name}
+                        </p>
+                        {isCurrentUser && (
+                          <span className="font-mono text-[11px] font-semibold text-[var(--t-accent)]">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[12px] text-[var(--t-text-muted)]">
+                        {entry.instituteShort} · {entry.programName}
+                        <span className="hidden sm:inline">
+                          {' '}
+                          · <span className="font-mono tabular-nums">{entry.enrollmentNo}</span>
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-4">
+                    <div className="hidden w-24 md:block">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--t-surface-alt)]">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${barWidth}%`,
+                            backgroundColor:
+                              globalRank === 1
+                                ? activeTheme.vars.accent
+                                : activeTheme.chart.primary,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {entries.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenCompareFor(entry.enrollmentNo);
+                        }}
+                        className="pro-btn-secondary hidden h-8 items-center gap-1.5 px-2.5 text-[11px] font-semibold sm:inline-flex"
+                      >
+                        <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+                        <span>Compare</span>
+                      </button>
+                    )}
+
+                    <div className="w-16 text-right">
+                      <p className="font-display text-[18px] leading-none font-bold text-[var(--t-masthead)] tabular-nums">
+                        {score.toFixed(2)}
+                      </p>
+                      <p className="mt-1 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                        {entry.percentage.toFixed(1)}%
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Slide-Over Profile Drawer */}
       <AnimatePresence>
         {activeProfile && (
           <motion.div
@@ -574,10 +556,11 @@ export function LeaderboardView({
               exit={{ x: '100%' }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-lg flex-col border-l border-[var(--t-border-strong)] bg-[var(--t-surface)] shadow-2xl"
+              data-lenis-prevent
+              className="ios-liquid-glass flex h-full w-full max-w-lg flex-col rounded-none border-y-0 border-r-0 sm:rounded-l-[28px]"
             >
               <div className="flex items-center justify-between border-b border-[var(--t-border)] px-5 py-3.5">
-                <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                <div className="flex items-center gap-2 font-mono text-[12px] text-[var(--t-text-muted)] tabular-nums">
                   <span className="font-semibold text-[var(--t-accent)]">
                     Rank #{activeProfile.rank} of {entries.length}
                   </span>
@@ -603,17 +586,17 @@ export function LeaderboardView({
                         type="button"
                         onClick={() => navigatePeer(-1)}
                         aria-label="Previous student"
-                        className="inline-flex h-7 w-7 items-center justify-center border border-[var(--t-border)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]"
                       >
-                        <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={() => navigatePeer(1)}
                         aria-label="Next student"
-                        className="inline-flex h-7 w-7 items-center justify-center border border-[var(--t-border)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--t-border)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]"
                       >
-                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </>
                   )}
@@ -621,7 +604,7 @@ export function LeaderboardView({
                     type="button"
                     onClick={() => setActiveProfileId(null)}
                     aria-label="Close profile drawer"
-                    className="ml-1 inline-flex h-7 w-7 items-center justify-center text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]"
+                    className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -630,11 +613,11 @@ export function LeaderboardView({
 
               <div className="flex-1 overflow-y-auto px-6 py-6">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[var(--t-border-strong)] bg-[var(--t-bg)] font-mono text-[15px] font-bold text-[var(--t-masthead)]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--t-surface-alt)] font-mono text-[15px] font-bold text-[var(--t-masthead)]">
                     {getInitials(activeProfile.entry.name)}
                   </div>
                   <div className="min-w-0">
-                    <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.025em] text-[var(--t-masthead)]">
+                    <h2 className="truncate font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--t-masthead)]">
                       {activeProfile.entry.name}
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[var(--t-text-secondary)]">
@@ -648,19 +631,19 @@ export function LeaderboardView({
                   </div>
                 </div>
 
-                <div className="mt-6 grid grid-cols-2 divide-x divide-y divide-[var(--t-border)] border border-[var(--t-border)] bg-[var(--t-bg)]">
+                <div className="mt-6 grid grid-cols-2 gap-3">
                   {[
                     { label: 'CGPA', value: activeProfile.entry.cgpa.toFixed(2), highlight: true },
                     { label: 'Latest SGPA', value: activeProfile.entry.latestSgpa.toFixed(2), highlight: false },
                     { label: 'CBCS %', value: `${activeProfile.entry.percentage.toFixed(1)}%`, highlight: false },
                     { label: 'Credits', value: `${activeProfile.entry.totalCredits}`, highlight: false },
                   ].map((kpi) => (
-                    <div key={kpi.label} className="p-4">
+                    <div key={kpi.label} className="rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
                       <p className="text-[11px] font-medium text-[var(--t-text-muted)]">
                         {kpi.label}
                       </p>
                       <p
-                        className={`mt-1 font-display text-[24px] font-bold tabular-nums ${
+                        className={`mt-1 font-display text-[22px] font-bold tabular-nums ${
                           kpi.highlight
                             ? 'text-[var(--t-accent)]'
                             : 'text-[var(--t-masthead)]'
@@ -675,7 +658,7 @@ export function LeaderboardView({
                 {activeProfile.entry.fullRanked &&
                   activeProfile.entry.fullRanked.metrics.semesterSummaries.length >
                     0 && (
-                    <div className="mt-6 border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
+                    <div className="mt-6 rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
                       <div className="flex items-center justify-between">
                         <p className="text-[13px] font-semibold text-[var(--t-masthead)]">
                           Semester SGPA Trajectory
@@ -731,17 +714,17 @@ export function LeaderboardView({
                     <p className="text-[12px] font-semibold text-[var(--t-masthead)]">
                       Strongest Papers
                     </p>
-                    <div className="mt-2 divide-y divide-[var(--t-border)] border border-[var(--t-border)] bg-[var(--t-bg)]">
+                    <div className="mt-2 divide-y divide-[var(--t-border)] rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)]">
                       {activeProfile.topSubjects.map((sub) => (
                         <div
                           key={`${sub.semester}-${sub.paperCode}`}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12px]"
+                          className="flex items-center justify-between gap-3 px-4 py-3 text-[12px]"
                         >
                           <div className="min-w-0">
                             <p className="truncate font-medium text-[var(--t-text)]">
                               {sub.subjectName}
                             </p>
-                            <p className="font-mono text-[10px] text-[var(--t-text-muted)] tabular-nums">
+                            <p className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
                               {sub.paperCode} · Sem {sub.semester} · {sub.credits} cr
                             </p>
                           </div>
@@ -762,7 +745,7 @@ export function LeaderboardView({
                     onClick={() =>
                       handleOpenCompareFor(activeProfile.entry.enrollmentNo)
                     }
-                    className="inline-flex h-9 items-center gap-1.5 border border-[var(--t-border-strong)] bg-[var(--t-surface)] px-3.5 text-[12px] font-semibold text-[var(--t-masthead)] whitespace-nowrap hover:border-[var(--t-accent)]"
+                    className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px] font-semibold whitespace-nowrap"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -781,7 +764,7 @@ export function LeaderboardView({
                       onInspectStudent(activeProfile.entry.enrollmentNo);
                       setActiveProfileId(null);
                     }}
-                    className="ml-auto inline-flex h-9 items-center gap-1.5 bg-[var(--t-accent)] px-4 text-[12px] font-semibold text-[var(--t-accent-text)] whitespace-nowrap hover:bg-[var(--t-accent-hover)]"
+                    className="pro-btn-primary ml-auto inline-flex h-9 items-center gap-1.5 px-4 text-[12px] font-semibold whitespace-nowrap"
                   >
                     <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Full Analytics</span>
@@ -794,7 +777,7 @@ export function LeaderboardView({
         )}
       </AnimatePresence>
 
-      {/* Head-to-Head Compare Dialog */}
+      {/* Head-to-Head Compare Modal */}
       <AnimatePresence>
         {compareOpen && compareLeft && compareRight && (
           <motion.div
@@ -805,7 +788,7 @@ export function LeaderboardView({
             aria-modal="true"
             aria-label="Compare two students"
             onClick={() => setCompareOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.98, y: 8 }}
@@ -813,14 +796,15 @@ export function LeaderboardView({
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto border border-[var(--t-border-strong)] bg-[var(--t-surface)] p-6 shadow-2xl sm:p-7"
+              data-lenis-prevent
+              className="ios-liquid-glass relative max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-[28px] p-6 sm:p-7"
             >
               <div className="flex items-start justify-between gap-4 border-b border-[var(--t-border)] pb-4">
                 <div>
-                  <p className="text-[11px] font-semibold text-[var(--t-accent)]">
+                  <p className="text-[12px] font-medium text-[var(--t-accent)]">
                     Head-to-Head Comparison
                   </p>
-                  <h2 className="mt-1 font-display text-[22px] font-bold tracking-[-0.025em] text-[var(--t-masthead)]">
+                  <h2 className="mt-0.5 font-display text-[20px] font-bold text-[var(--t-masthead)]">
                     Compare Students
                   </h2>
                 </div>
@@ -828,7 +812,7 @@ export function LeaderboardView({
                   type="button"
                   onClick={() => setCompareOpen(false)}
                   aria-label="Close compare modal"
-                  className="inline-flex h-8 w-8 items-center justify-center text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--t-text-muted)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -836,13 +820,13 @@ export function LeaderboardView({
 
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[var(--t-accent)]">
+                  <label className="block text-[12px] font-semibold text-[var(--t-accent)]">
                     Student A
                   </label>
                   <select
                     value={compareLeft.enrollmentNo}
                     onChange={(e) => setCompareLeftId(e.target.value)}
-                    className="mt-1 h-9 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-3 text-[12px] font-medium text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-3 text-[12px] font-medium"
                   >
                     {entries.map((e) => (
                       <option key={e.enrollmentNo} value={e.enrollmentNo}>
@@ -852,13 +836,13 @@ export function LeaderboardView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[var(--t-secondary)]">
+                  <label className="block text-[12px] font-semibold text-[var(--t-secondary)]">
                     Student B
                   </label>
                   <select
                     value={compareRight.enrollmentNo}
                     onChange={(e) => setCompareRightId(e.target.value)}
-                    className="mt-1 h-9 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-3 text-[12px] font-medium text-[var(--t-text)]"
+                    className="pro-input mt-1 h-9 w-full px-3 text-[12px] font-medium"
                   >
                     {entries.map((e) => (
                       <option key={e.enrollmentNo} value={e.enrollmentNo}>
@@ -869,7 +853,7 @@ export function LeaderboardView({
                 </div>
               </div>
 
-              <div className="mt-5 divide-y divide-[var(--t-border)] border border-[var(--t-border)] bg-[var(--t-bg)]">
+              <div className="mt-5 divide-y divide-[var(--t-border)] rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)]">
                 {[
                   {
                     label: 'Cumulative CGPA',
@@ -910,18 +894,18 @@ export function LeaderboardView({
                       </span>
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2">
-                      <div className="h-2 overflow-hidden bg-[var(--t-surface-alt)]">
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--t-surface-alt)]">
                         <div
-                          className="ml-auto h-full"
+                          className="ml-auto h-full rounded-full"
                           style={{
                             width: `${Math.min(100, (row.leftVal / row.max) * 100)}%`,
                             backgroundColor: activeTheme.chart.primary,
                           }}
                         />
                       </div>
-                      <div className="h-2 overflow-hidden bg-[var(--t-surface-alt)]">
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--t-surface-alt)]">
                         <div
-                          className="h-full"
+                          className="h-full rounded-full"
                           style={{
                             width: `${Math.min(100, (row.rightVal / row.max) * 100)}%`,
                             backgroundColor: activeTheme.chart.secondary,
@@ -934,7 +918,7 @@ export function LeaderboardView({
               </div>
 
               {compareCurveData.length > 0 && (
-                <div className="mt-5 border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
+                <div className="mt-5 rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4">
                   <p className="text-[13px] font-semibold text-[var(--t-masthead)]">
                     Semester SGPA Comparison
                   </p>

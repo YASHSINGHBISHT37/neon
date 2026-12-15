@@ -157,6 +157,34 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ActivePresence": {
+      "title": "ActivePresence",
+      "description": "Ephemeral, zero-PII visitor presence heartbeat used to display the live count of users currently active on the site.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9]{16,32}$",
+          "description": "Random per-tab anonymous session identifier (also document ID)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Presence marker set to true while the browser tab is active."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest presence heartbeat."
+        }
+      },
+      "required": [
+        "sessionId",
+        "active",
+        "lastSeen"
+      ]
     }
   },
   "firestore": {
@@ -167,6 +195,10 @@
     "/user_preferences/{uid}": {
       "schema": { "$ref": "#/entities/UserPreference" },
       "description": "Private user bookmarks, linked enrollment, and legal consent state."
+    },
+    "/active_presence/{sessionId}": {
+      "schema": { "$ref": "#/entities/ActivePresence" },
+      "description": "Ephemeral anonymous visitor heartbeats for the live online user counter."
     }
   }
 }

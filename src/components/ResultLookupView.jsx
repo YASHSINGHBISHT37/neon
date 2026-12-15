@@ -359,9 +359,10 @@ export function ResultLookupView({
   const tooltipStyle = {
     backgroundColor: activeTheme.chart.tooltipBg,
     borderColor: activeTheme.chart.tooltipBorder,
-    borderRadius: '2px',
+    borderRadius: '8px',
     fontSize: '12px',
     color: activeTheme.chart.tooltipText,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
   };
 
   const handleSort = (field) => {
@@ -392,1004 +393,1012 @@ export function ResultLookupView({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12">
-      {/* LEFT STICKY STUDENT DOSSIER RAIL (3 Columns) */}
-      <aside className="border-b border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-7 sm:px-8 lg:sticky lg:top-[68px] lg:col-span-3 lg:h-[calc(100vh-68px)] lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-7 lg:py-8">
-        <div>
-          <p className="font-mono text-[11px] font-medium text-[var(--t-accent)] tabular-nums">
-            {student.enrollmentNo} · Rank #{overrideCount > 0 ? projectedRank : universityRank}
-          </p>
-          <h1 className="mt-1.5 font-display text-[24px] leading-[1.15] font-bold tracking-[-0.03em] text-[var(--t-masthead)]">
-            {student.name}
-          </h1>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--t-text-secondary)]">
-            {student.collegeShort} · {student.programmeName} · Batch {student.batchYear}
-          </p>
-
-          {rankedStudents.length > 1 && (
-            <div className="no-print mt-4">
-              <select
-                aria-label="Switch student transcript"
-                value={student.enrollmentNo}
-                onChange={(e) => {
-                  onSelectStudent(e.target.value);
-                  setSelectedSemester('all');
-                  setSelectedGradeFilter(null);
-                }}
-                className="h-9 w-full border border-[var(--t-border-strong)] bg-[var(--t-bg)] px-2.5 text-[12px] font-medium text-[var(--t-text)] focus:border-[var(--t-accent)] focus:outline-none"
-              >
-                {rankedStudents.map((r) => (
-                  <option key={r.student.enrollmentNo} value={r.student.enrollmentNo}>
-                    {r.student.name} ({r.metrics.cgpa.toFixed(2)})
-                  </option>
-                ))}
-              </select>
+    <div className="space-y-6">
+      {/* Top Student Profile & Action Header Card */}
+      <section className="pro-card p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--t-text-muted)]">
+              <span className="font-mono font-semibold text-[var(--t-accent)] tabular-nums">
+                {student.enrollmentNo}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{student.collegeShort}</span>
+              <span aria-hidden="true">·</span>
+              <span>{student.programmeShort || student.programmeName}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">Batch {student.batchYear}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono font-semibold text-[var(--t-masthead)] tabular-nums">
+                Rank #{overrideCount > 0 ? projectedRank : universityRank}
+              </span>
             </div>
-          )}
-        </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-[26px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[32px]">
+                {student.name}
+              </h1>
+              {rankedStudents.length > 1 && (
+                <select
+                  aria-label="Switch student transcript"
+                  value={student.enrollmentNo}
+                  onChange={(e) => {
+                    onSelectStudent(e.target.value);
+                    setSelectedSemester('all');
+                    setSelectedGradeFilter(null);
+                  }}
+                  className="no-print pro-input h-9 rounded-full px-3.5 text-[12.5px] font-semibold"
+                >
+                  {rankedStudents.map((r) => (
+                    <option key={r.student.enrollmentNo} value={r.student.enrollmentNo}>
+                      {r.student.name} ({r.metrics.cgpa.toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
 
-        {/* Vertical Semester Ledger Index with Live SGPA Preview */}
-        <div className="no-print mt-7 border-t border-[var(--t-border)] pt-5">
-          <p className="text-[11px] font-semibold text-[var(--t-text-muted)]">
-            Semester Index
-          </p>
-
-          <div className="mt-2.5 flex flex-row gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+          {/* Primary & Utility Capsule Action Bar */}
+          <div className="no-print flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setSelectedSemester('all')}
-              className={`flex shrink-0 items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-medium whitespace-nowrap transition-colors duration-150 lg:w-full ${
-                selectedSemester === 'all'
-                  ? 'bg-[var(--t-masthead)] text-[var(--t-bg)] font-semibold'
-                  : 'text-[var(--t-text-secondary)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]'
+              onClick={() => setPrintOpen(true)}
+              className="pro-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-[12.5px] font-semibold whitespace-nowrap"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Print Marksheet</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSimulateMode((prev) => !prev)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold whitespace-nowrap transition-all duration-150 active:scale-[0.97] ${
+                simulateMode || overrideCount > 0
+                  ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
+                  : 'pro-btn-secondary'
               }`}
             >
-              <span>All Semesters ({student.semesters.length})</span>
-              <span className="font-mono text-[11px] tabular-nums">
-                {metrics.cgpa.toFixed(2)}
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {simulateMode
+                  ? 'Exit What-If'
+                  : overrideCount > 0
+                    ? `What-If (${overrideCount})`
+                    : 'What-If'}
               </span>
             </button>
 
-            {metrics.semesterSummaries.map((sem) => {
-              const active = selectedSemester === sem.semester;
-              return (
-                <button
-                  key={sem.semester}
-                  type="button"
-                  onClick={() =>
-                    setSelectedSemester((prev) =>
-                      prev === sem.semester ? 'all' : sem.semester
-                    )
-                  }
-                  className={`flex shrink-0 items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-medium whitespace-nowrap transition-colors duration-150 lg:w-full ${
-                    active
-                      ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)] font-semibold'
-                      : 'text-[var(--t-text-secondary)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-text)]'
-                  }`}
-                >
-                  <span>Semester {sem.semester}</span>
-                  <span className="font-mono text-[11px] tabular-nums">
-                    {sem.sgpa.toFixed(2)} · {sem.totalCredits}cr
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Interactive Tool Rail */}
-        <div className="no-print mt-6 space-y-2 border-t border-[var(--t-border)] pt-5">
-          <button
-            type="button"
-            onClick={() => setSimulateMode((prev) => !prev)}
-            className={`flex h-9 w-full items-center justify-center gap-2 border px-3 text-[12px] font-semibold whitespace-nowrap transition-colors duration-150 ${
-              simulateMode || overrideCount > 0
-                ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
-                : 'border-[var(--t-border-strong)] bg-[var(--t-bg)] text-[var(--t-masthead)] hover:border-[var(--t-accent)]'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {simulateMode
-                ? 'Exit What-If Simulator'
-                : overrideCount > 0
-                  ? `What-If Active (${overrideCount})`
-                  : 'Simulate What-If'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            className="flex h-9 w-full items-center justify-center gap-2 bg-[var(--t-accent)] px-3 text-[12px] font-semibold text-[var(--t-accent-text)] whitespace-nowrap transition-colors duration-150 hover:bg-[var(--t-accent-hover)]"
-          >
-            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export Share Card</span>
-          </button>
-
-          <div className="grid grid-cols-2 gap-1.5 pt-1">
             <button
               type="button"
-              onClick={() => onToggleBookmark(student.enrollmentNo)}
-              className={`flex h-8 items-center justify-center gap-1.5 border text-[11px] font-medium whitespace-nowrap transition-colors ${
-                isBookmarked
-                  ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
-                  : 'border-[var(--t-border)] bg-[var(--t-bg)] text-[var(--t-text-secondary)] hover:text-[var(--t-text)]'
-              }`}
+              onClick={() => setShareOpen(true)}
+              className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-medium whitespace-nowrap"
             >
-              <Bookmark className="h-3 w-3" aria-hidden="true" />
-              <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Share</span>
             </button>
 
             <button
               type="button"
               onClick={() => exportMarksheetCSV(effectiveStudent, selectedSemester)}
-              className="flex h-8 items-center justify-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-bg)] text-[11px] font-medium text-[var(--t-text-secondary)] whitespace-nowrap transition-colors hover:text-[var(--t-text)]"
+              className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12.5px] font-medium whitespace-nowrap"
             >
-              <Download className="h-3 w-3" aria-hidden="true" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>CSV</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setPrintOpen(true)}
-              className="flex h-8 items-center justify-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-bg)] text-[11px] font-medium text-[var(--t-text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--t-accent)] hover:text-[var(--t-accent)]"
+              onClick={() => onToggleBookmark(student.enrollmentNo)}
+              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark student'}
+              title={isBookmarked ? 'Saved' : 'Save transcript'}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-[0.95] ${
+                isBookmarked
+                  ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent)]'
+                  : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:bg-[var(--t-surface-hover)]'
+              }`}
             >
-              <Printer className="h-3 w-3" aria-hidden="true" />
-              <span>Print</span>
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
 
             {rankedStudents.length >= 2 && (
               <button
                 type="button"
                 onClick={() => onStartCompare(student.enrollmentNo)}
-                className="flex h-8 items-center justify-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-bg)] text-[11px] font-medium text-[var(--t-text-secondary)] whitespace-nowrap transition-colors hover:text-[var(--t-text)]"
+                aria-label="Compare with peer"
+                title="Compare with peer"
+                className="pro-btn-secondary inline-flex h-9 w-9 items-center justify-center"
               >
-                <GitCompare className="h-3 w-3" aria-hidden="true" />
-                <span>Compare</span>
+                <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
-      </aside>
 
-      {/* RIGHT OPEN EDITORIAL ANALYTICS STAGE (9 Columns) */}
-      <div className="min-w-0 lg:col-span-9">
-        {/* Live What-If Simulation Delta Ribbon */}
-        <AnimatePresence>
-          {(simulateMode || overrideCount > 0) && (
-            <motion.div
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.15 }}
-              className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[var(--t-accent)]/35 bg-[var(--t-accent-soft)] px-5 py-3 sm:px-8"
-            >
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-                <span className="font-semibold text-[var(--t-accent)]">
-                  What-If Simulator
+        {/* Horizontal iOS Capsule Semester Selector */}
+        <div className="no-print mt-5 flex items-center gap-1.5 overflow-x-auto border-t border-[var(--t-border)] pt-4 pb-0.5">
+          <button
+            type="button"
+            onClick={() => setSelectedSemester('all')}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-all duration-150 active:scale-[0.96] ${
+              selectedSemester === 'all'
+                ? 'bg-[var(--t-masthead)] text-[var(--t-bg)] shadow-xs'
+                : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+            }`}
+          >
+            <span>All Semesters</span>
+            <span className="font-mono text-[11px] opacity-80 tabular-nums">
+              {metrics.cgpa.toFixed(2)}
+            </span>
+          </button>
+
+          {metrics.semesterSummaries.map((sem) => {
+            const active = selectedSemester === sem.semester;
+            return (
+              <button
+                key={sem.semester}
+                type="button"
+                onClick={() =>
+                  setSelectedSemester((prev) =>
+                    prev === sem.semester ? 'all' : sem.semester
+                  )
+                }
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-all duration-150 active:scale-[0.96] ${
+                  active
+                    ? 'bg-[var(--t-accent)] font-semibold text-[var(--t-accent-text)] shadow-xs'
+                    : 'bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                }`}
+              >
+                <span>Sem {sem.semester}</span>
+                <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                  {sem.sgpa.toFixed(2)}
                 </span>
-                {overrideCount === 0 ? (
-                  <span className="text-[var(--t-text-secondary)]">
-                    Slide any subject score in the ledger below or click a grade upgrade target to preview its live impact.
-                  </span>
-                ) : (
-                  <span className="font-mono text-[var(--t-text)] tabular-nums">
-                    CGPA {baseMetrics.cgpa.toFixed(2)} →{' '}
-                    <strong className="text-[var(--t-masthead)]">
-                      {metrics.cgpa.toFixed(2)}
-                    </strong>{' '}
-                    <span
-                      style={{
-                        color:
-                          simCgpaDiff >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
-                      }}
-                    >
-                      ({simCgpaDiff >= 0 ? '+' : ''}
-                      {simCgpaDiff.toFixed(2)})
-                    </span>
-                    {rankedStudents.length > 1 && (
-                      <>
-                        {' '}
-                        · Rank #{universityRank} → #{projectedRank}
-                        {rankDiff !== 0 && (
-                          <span
-                            className="ml-1"
-                            style={{
-                              color:
-                                rankDiff > 0 ? 'var(--t-success)' : 'var(--t-danger)',
-                            }}
-                          >
-                            ({rankDiff > 0 ? `▲${rankDiff}` : `▼${Math.abs(rankDiff)}`})
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </span>
-                )}
-              </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-              {overrideCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSimulatedTotals({})}
-                  className="inline-flex items-center gap-1.5 border border-[var(--t-border-strong)] bg-[var(--t-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--t-text)] hover:border-[var(--t-accent)]"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Reset ({overrideCount})</span>
-                </button>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* BAND 1 — Unboxed 4-Column Hairline-Divided Oversized KPI Strip */}
-        <section className="grid grid-cols-2 divide-x divide-y divide-[var(--t-border)] border-b border-[var(--t-border)] sm:grid-cols-4 sm:divide-y-0">
-          <div className="px-5 py-6 sm:px-7">
-            <p className="text-[11px] font-medium text-[var(--t-text-muted)]">
-              {activeSemSummary
-                ? `Semester ${activeSemSummary.semester} SGPA`
-                : 'Cumulative CGPA'}
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <AnimatedNumber
-                value={scopedGpa}
-                decimals={2}
-                className="font-display text-[36px] leading-none font-bold tracking-[-0.03em] text-[var(--t-masthead)]"
-              />
-              {rankedStudents.length > 1 && (
-                <span
-                  className="inline-flex items-center font-mono text-[11px] font-semibold tabular-nums"
-                  style={{
-                    color: cgpaDelta >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
-                  }}
-                >
-                  {cgpaDelta >= 0 ? (
-                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                  ) : (
-                    <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
-                  )}
-                  {cgpaDelta >= 0 ? '+' : ''}
-                  {cgpaDelta.toFixed(2)}
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-[11px] text-[var(--t-text-muted)] tabular-nums">
-              CBCS Equiv. <AnimatedNumber value={scopedCbcsPct} decimals={1} suffix="%" />
-            </p>
-          </div>
-
-          <div className="px-5 py-6 sm:px-7">
-            <p className="text-[11px] font-medium text-[var(--t-text-muted)]">
-              {activeSemSummary
-                ? `Sem ${activeSemSummary.semester} Marks`
-                : 'Aggregate Marks'}
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <AnimatedNumber
-                value={scopedPct}
-                decimals={1}
-                suffix="%"
-                className="font-display text-[36px] leading-none font-bold tracking-[-0.03em] text-[var(--t-text)]"
-              />
-              {rankedStudents.length > 1 && (
-                <span
-                  className="font-mono text-[11px] font-semibold tabular-nums"
-                  style={{
-                    color: pctDelta >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
-                  }}
-                >
-                  {pctDelta >= 0 ? '+' : ''}
-                  {pctDelta.toFixed(1)}%
-                </span>
-              )}
-            </div>
-            <p className="mt-2 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
-              <AnimatedNumber value={scopedTotalMarks} decimals={0} /> / {scopedMaxMarks}
-            </p>
-          </div>
-
-          <div className="px-5 py-6 sm:px-7">
-            <p className="text-[11px] font-medium text-[var(--t-text-muted)]">
-              {activeSemSummary
-                ? `Sem ${activeSemSummary.semester} Credits`
-                : 'Credits Earned'}
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <AnimatedNumber
-                value={scopedEarnedCredits}
-                decimals={0}
-                className="font-display text-[36px] leading-none font-bold tracking-[-0.03em] text-[var(--t-text)]"
-              />
-              <span className="font-mono text-[13px] text-[var(--t-text-muted)] tabular-nums">
-                / {scopedTotalCredits}
+      {/* What-If Simulator Ribbon */}
+      <AnimatePresence>
+        {(simulateMode || overrideCount > 0) && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--t-accent)]/35 bg-[var(--t-accent-soft)] px-5 py-3.5"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="font-semibold text-[var(--t-accent)]">
+                What-If Simulator
               </span>
-            </div>
-            <p className="mt-2 text-[11px] text-[var(--t-text-muted)]">
-              {activeSemSummary
-                ? `${activeSemSummary.subjectsCount} papers`
-                : `${metrics.completedSemesters} semesters`}
-            </p>
-          </div>
-
-          <div className="px-5 py-6 sm:px-7">
-            <p className="text-[11px] font-medium text-[var(--t-text-muted)]">
-              Academic Standing
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-[36px] leading-none font-bold tracking-[-0.03em] text-[var(--t-accent)]">
-                {scopedBacklogs === 0 ? 'Clear' : `${scopedBacklogs} F`}
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] text-[var(--t-text-muted)]">
-              {scopedBacklogs === 0
-                ? `${scopeRows.length} papers passed`
-                : `${scopedBacklogs} below 40 marks`}
-            </p>
-          </div>
-        </section>
-
-        {/* BAND 2 — Hairline-Divided 2-Up Visual Analytics */}
-        <section className="grid grid-cols-1 divide-y divide-[var(--t-border)] border-b border-[var(--t-border)] xl:grid-cols-12 xl:divide-x xl:divide-y-0">
-          {/* Trajectory Chart */}
-          <div className="px-5 py-6 sm:px-8 xl:col-span-7">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-[17px] font-bold text-[var(--t-masthead)]">
-                  Semester Progression
-                </h2>
-                <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                  Performance curve across declared terms
-                  {rankedStudents.length > 1 ? ' vs. cohort average' : ''}.
-                </p>
-              </div>
-              <div className="inline-flex border border-[var(--t-border)] bg-[var(--t-surface)] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setTrajectoryMetric('sgpa')}
-                  className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    trajectoryMetric === 'sgpa'
-                      ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                      : 'text-[var(--t-text-secondary)]'
-                  }`}
-                >
-                  SGPA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTrajectoryMetric('percentage')}
-                  className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    trajectoryMetric === 'percentage'
-                      ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                      : 'text-[var(--t-text-secondary)]'
-                  }`}
-                >
-                  Percentage
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-5 h-[240px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                  data={trajectoryData}
-                  margin={{ top: 10, right: 16, left: -18, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="editorialAreaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop
-                        offset="5%"
-                        stopColor={activeTheme.chart.primary}
-                        stopOpacity={0.22}
-                      />
-                      <stop
-                        offset="95%"
-                        stopColor={activeTheme.chart.primary}
-                        stopOpacity={0.01}
-                      />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke={activeTheme.chart.grid}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
-                    axisLine={{ stroke: activeTheme.chart.grid }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={trajectoryMetric === 'sgpa' ? [0, 10] : [0, 100]}
-                    tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Area
-                    type="monotone"
-                    dataKey={trajectoryMetric}
-                    name={trajectoryMetric === 'sgpa' ? 'Your SGPA' : 'Your %'}
-                    stroke={activeTheme.chart.primary}
-                    strokeWidth={2.5}
-                    fill="url(#editorialAreaFill)"
-                    dot={{ r: 4, fill: activeTheme.chart.primary }}
-                  />
-                  {rankedStudents.length > 1 && (
-                    <Line
-                      type="monotone"
-                      dataKey={
-                        trajectoryMetric === 'sgpa'
-                          ? 'cohortSgpa'
-                          : 'cohortPercentage'
-                      }
-                      name="Cohort Average"
-                      stroke={activeTheme.chart.secondary}
-                      strokeWidth={2}
-                      strokeDasharray="5 5"
-                      dot={false}
-                    />
-                  )}
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Grade Distribution + Closest Upgrades */}
-          <div className="flex flex-col justify-between px-5 py-6 sm:px-8 xl:col-span-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="font-display text-[17px] font-bold text-[var(--t-masthead)]">
-                  Grade Spread
-                </h2>
-                <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                  Click any grade slice to cross-filter the marks ledger.
-                </p>
-              </div>
-              {selectedGradeFilter && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedGradeFilter(null)}
-                  className="text-[11px] font-semibold text-[var(--t-accent)] hover:underline"
-                >
-                  Clear ({selectedGradeFilter})
-                </button>
-              )}
-            </div>
-
-            <div className="mt-3 flex items-center gap-4">
-              <div className="relative h-[160px] w-[160px] shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={gradeDistributionData}
-                      dataKey="count"
-                      nameKey="grade"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={46}
-                      outerRadius={72}
-                      paddingAngle={2}
-                      onClick={(_entry, index) => {
-                        const grade = gradeDistributionData[index]?.grade;
-                        if (grade) {
-                          setSelectedGradeFilter((prev) =>
-                            prev === grade ? null : grade
-                          );
-                        }
-                      }}
-                    >
-                      {gradeDistributionData.map((entry) => (
-                        <Cell
-                          key={entry.grade}
-                          fill={entry.color}
-                          cursor="pointer"
-                          opacity={
-                            !selectedGradeFilter || selectedGradeFilter === entry.grade
-                              ? 1
-                              : 0.25
-                          }
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={tooltipStyle}
-                      formatter={(value, name) => [`${value} papers`, `Grade ${name}`]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="font-mono text-[20px] font-bold text-[var(--t-masthead)] tabular-nums">
-                    {scopeRows.length}
-                  </span>
-                  <span className="text-[10px] text-[var(--t-text-muted)]">papers</span>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-wrap gap-1.5">
-                {gradeDistributionData.map((item) => (
-                  <button
-                    key={item.grade}
-                    type="button"
-                    onClick={() =>
-                      setSelectedGradeFilter((prev) =>
-                        prev === item.grade ? null : item.grade
-                      )
-                    }
-                    className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                      selectedGradeFilter === item.grade
-                        ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-masthead)]'
-                        : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)]'
-                    }`}
+              {overrideCount === 0 ? (
+                <span className="text-[var(--t-text-secondary)]">
+                  Adjust any subject score in the table below or click a grade upgrade target to preview its impact.
+                </span>
+              ) : (
+                <span className="font-mono text-[var(--t-text)] tabular-nums">
+                  CGPA {baseMetrics.cgpa.toFixed(2)} →{' '}
+                  <strong className="text-[var(--t-masthead)]">
+                    {metrics.cgpa.toFixed(2)}
+                  </strong>{' '}
+                  <span
+                    style={{
+                      color:
+                        simCgpaDiff >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
+                    }}
                   >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span className="font-mono">{item.grade}</span>
-                    <span className="font-mono text-[var(--t-text-muted)] tabular-nums">
-                      {item.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
+                    ({simCgpaDiff >= 0 ? '+' : ''}
+                    {simCgpaDiff.toFixed(2)})
+                  </span>
+                  {rankedStudents.length > 1 && (
+                    <>
+                      {' '}
+                      · Rank #{universityRank} → #{projectedRank}
+                      {rankDiff !== 0 && (
+                        <span
+                          className="ml-1"
+                          style={{
+                            color:
+                              rankDiff > 0 ? 'var(--t-success)' : 'var(--t-danger)',
+                          }}
+                        >
+                          ({rankDiff > 0 ? `▲${rankDiff}` : `▼${Math.abs(rankDiff)}`})
+                        </span>
+                      )}
+                    </>
+                  )}
+                </span>
+              )}
             </div>
 
-            {performanceSignals.closestUpgrade.length > 0 && (
-              <div className="mt-4 border-t border-[var(--t-border)] pt-3.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-[var(--t-masthead)]">
-                    Closest Grade Upgrades
-                  </span>
-                  <span className="text-[var(--t-text-muted)]">Click to simulate</span>
-                </div>
-                <div className="mt-2 divide-y divide-[var(--t-border)]">
-                  {performanceSignals.closestUpgrade.map(({ row, gap }) => (
-                    <button
-                      key={row.rowKey}
-                      type="button"
-                      onClick={() => applyQuickBoost(row, gap)}
-                      className="flex w-full items-center justify-between gap-2 py-1.5 text-left text-[12px] transition-colors hover:text-[var(--t-accent)]"
-                    >
-                      <span className="truncate font-medium text-[var(--t-text)]">
-                        {row.subjectName}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--t-accent)] tabular-nums">
-                        +{gap.gap} → {gap.targetGrade}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {overrideCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSimulatedTotals({})}
+                className="pro-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-semibold"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset ({overrideCount})</span>
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 4-Column KPI Metric Row */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="pro-card p-5">
+          <p className="text-[12px] font-medium text-[var(--t-text-muted)]">
+            {activeSemSummary
+              ? `Semester ${activeSemSummary.semester} SGPA`
+              : 'Cumulative CGPA'}
+          </p>
+          <div className="mt-2 flex items-baseline gap-2">
+            <AnimatedNumber
+              value={scopedGpa}
+              decimals={2}
+              className="font-display text-[32px] leading-none font-bold tracking-[-0.03em] text-[var(--t-masthead)]"
+            />
+            {rankedStudents.length > 1 && (
+              <span
+                className="inline-flex items-center font-mono text-[11px] font-semibold tabular-nums"
+                style={{
+                  color: cgpaDelta >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
+                }}
+              >
+                {cgpaDelta >= 0 ? (
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
+                )}
+                {cgpaDelta >= 0 ? '+' : ''}
+                {cgpaDelta.toFixed(2)}
+              </span>
             )}
           </div>
-        </section>
+          <p className="mt-2 text-[12px] text-[var(--t-text-muted)] tabular-nums">
+            CBCS Equiv. <AnimatedNumber value={scopedCbcsPct} decimals={1} suffix="%" />
+          </p>
+        </div>
 
-        {/* BAND 3 — Internal vs External Composition Band */}
-        <section className="border-b border-[var(--t-border)] px-5 py-6 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="pro-card p-5">
+          <p className="text-[12px] font-medium text-[var(--t-text-muted)]">
+            {activeSemSummary
+              ? `Sem ${activeSemSummary.semester} Marks`
+              : 'Aggregate Marks'}
+          </p>
+          <div className="mt-2 flex items-baseline gap-2">
+            <AnimatedNumber
+              value={scopedPct}
+              decimals={1}
+              suffix="%"
+              className="font-display text-[32px] leading-none font-bold tracking-[-0.03em] text-[var(--t-text)]"
+            />
+            {rankedStudents.length > 1 && (
+              <span
+                className="font-mono text-[11px] font-semibold tabular-nums"
+                style={{
+                  color: pctDelta >= 0 ? 'var(--t-success)' : 'var(--t-danger)',
+                }}
+              >
+                {pctDelta >= 0 ? '+' : ''}
+                {pctDelta.toFixed(1)}%
+              </span>
+            )}
+          </div>
+          <p className="mt-2 font-mono text-[12px] text-[var(--t-text-muted)] tabular-nums">
+            <AnimatedNumber value={scopedTotalMarks} decimals={0} /> / {scopedMaxMarks}
+          </p>
+        </div>
+
+        <div className="pro-card p-5">
+          <p className="text-[12px] font-medium text-[var(--t-text-muted)]">
+            {activeSemSummary
+              ? `Sem ${activeSemSummary.semester} Credits`
+              : 'Credits Earned'}
+          </p>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <AnimatedNumber
+              value={scopedEarnedCredits}
+              decimals={0}
+              className="font-display text-[32px] leading-none font-bold tracking-[-0.03em] text-[var(--t-text)]"
+            />
+            <span className="font-mono text-[14px] text-[var(--t-text-muted)] tabular-nums">
+              / {scopedTotalCredits}
+            </span>
+          </div>
+          <p className="mt-2 text-[12px] text-[var(--t-text-muted)]">
+            {activeSemSummary
+              ? `${activeSemSummary.subjectsCount} papers`
+              : `${metrics.completedSemesters} semesters`}
+          </p>
+        </div>
+
+        <div className="pro-card p-5">
+          <p className="text-[12px] font-medium text-[var(--t-text-muted)]">
+            Academic Standing
+          </p>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span
+              className="font-display text-[32px] leading-none font-bold tracking-[-0.03em]"
+              style={{
+                color: scopedBacklogs === 0 ? 'var(--t-success)' : 'var(--t-danger)',
+              }}
+            >
+              {scopedBacklogs === 0 ? 'Clear' : `${scopedBacklogs} F`}
+            </span>
+          </div>
+          <p className="mt-2 text-[12px] text-[var(--t-text-muted)]">
+            {scopedBacklogs === 0
+              ? `${scopeRows.length} papers passed`
+              : `${scopedBacklogs} below 40 marks`}
+          </p>
+        </div>
+      </section>
+
+      {/* 2-Column Visual Analytics Grid */}
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Semester Progression Chart */}
+        <div className="pro-card p-5 sm:p-6 xl:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-[17px] font-bold text-[var(--t-masthead)]">
-                Internal vs. External Composition
+              <h2 className="font-display text-[16px] font-bold text-[var(--t-masthead)]">
+                Semester Progression
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                Top papers in active scope · Dashed rule marks 40-mark pass threshold.
+                Performance curve across declared terms
+                {rankedStudents.length > 1 ? ' vs. cohort average' : ''}.
               </p>
             </div>
-            <div className="flex items-center gap-6 text-[12px]">
-              <div>
-                <span className="text-[var(--t-text-muted)]">Theory Avg </span>
-                <AnimatedNumber
-                  value={performanceSignals.theoryAvg}
-                  decimals={1}
-                  className="font-mono font-semibold text-[var(--t-masthead)]"
-                />
-              </div>
-              <div>
-                <span className="text-[var(--t-text-muted)]">Practical Avg </span>
-                <AnimatedNumber
-                  value={performanceSignals.practicalAvg}
-                  decimals={1}
-                  className="font-mono font-semibold text-[var(--t-masthead)]"
-                />
-              </div>
+            <div className="inline-flex rounded-full bg-[var(--t-surface-alt)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setTrajectoryMetric('sgpa')}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                  trajectoryMetric === 'sgpa'
+                    ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                    : 'text-[var(--t-text-secondary)]'
+                }`}
+              >
+                SGPA
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrajectoryMetric('percentage')}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                  trajectoryMetric === 'percentage'
+                    ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                    : 'text-[var(--t-text-secondary)]'
+                }`}
+              >
+                Percentage
+              </button>
             </div>
           </div>
 
-          <div className="mt-4 h-[210px] w-full">
+          <div className="mt-5 h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={subjectBarsData}
-                margin={{ top: 8, right: 10, left: -18, bottom: 4 }}
+              <ComposedChart
+                data={trajectoryData}
+                margin={{ top: 10, right: 16, left: -18, bottom: 0 }}
               >
+                <defs>
+                  <linearGradient id="proAreaFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor={activeTheme.chart.primary}
+                      stopOpacity={0.18}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor={activeTheme.chart.primary}
+                      stopOpacity={0.01}
+                    />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   stroke={activeTheme.chart.grid}
                 />
                 <XAxis
-                  dataKey="code"
-                  tick={{ fill: activeTheme.chart.tick, fontSize: 10 }}
+                  dataKey="label"
+                  tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
                   axisLine={{ stroke: activeTheme.chart.grid }}
                   tickLine={false}
                 />
                 <YAxis
-                  domain={[0, 100]}
+                  domain={trajectoryMetric === 'sgpa' ? [0, 10] : [0, 100]}
                   tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip contentStyle={tooltipStyle} />
-                <ReferenceLine
-                  y={40}
-                  stroke={activeTheme.vars.danger}
-                  strokeDasharray="4 4"
+                <Area
+                  type="monotone"
+                  dataKey={trajectoryMetric}
+                  name={trajectoryMetric === 'sgpa' ? 'Your SGPA' : 'Your %'}
+                  stroke={activeTheme.chart.primary}
+                  strokeWidth={2.5}
+                  fill="url(#proAreaFill)"
+                  dot={{ r: 4, fill: activeTheme.chart.primary }}
                 />
-                <Bar
-                  dataKey="internal"
-                  stackId="marks"
-                  name="Internal"
-                  fill={activeTheme.chart.secondary}
-                />
-                <Bar
-                  dataKey="external"
-                  stackId="marks"
-                  name="External"
-                  fill={activeTheme.chart.primary}
-                />
-              </BarChart>
+                {rankedStudents.length > 1 && (
+                  <Line
+                    type="monotone"
+                    dataKey={
+                      trajectoryMetric === 'sgpa'
+                        ? 'cohortSgpa'
+                        : 'cohortPercentage'
+                    }
+                    name="Cohort Average"
+                    stroke={activeTheme.chart.secondary}
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    dot={false}
+                  />
+                )}
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
-        </section>
+        </div>
 
-        {/* BAND 4 — Full-Bleed Interactive Subject Marks Ledger */}
-        <section>
-          <div className="flex flex-col justify-between gap-3 border-b border-[var(--t-border)] px-5 py-5 sm:flex-row sm:items-center sm:px-8">
+        {/* Grade Spread + Closest Upgrades */}
+        <div className="pro-card flex flex-col justify-between p-5 sm:p-6 xl:col-span-5">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-display text-[17px] font-bold text-[var(--t-masthead)]">
-                Subject Marks Ledger
+              <h2 className="font-display text-[16px] font-bold text-[var(--t-masthead)]">
+                Grade Distribution
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                {filteredRows.length} of {scopeRows.length} papers
-                {selectedGradeFilter ? ` · Grade ${selectedGradeFilter}` : ''} · Click any row to inspect &amp; jump to syllabus
+                Select any grade to filter the subject ledger.
               </p>
             </div>
+            {selectedGradeFilter && (
+              <button
+                type="button"
+                onClick={() => setSelectedGradeFilter(null)}
+                className="text-[12px] font-semibold text-[var(--t-accent)] hover:underline"
+              >
+                Clear ({selectedGradeFilter})
+              </button>
+            )}
+          </div>
 
-            <div className="no-print flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={subjectQuery}
-                  onChange={(e) => setSubjectQuery(e.target.value)}
-                  placeholder="Filter papers…"
-                  aria-label="Filter subjects in ledger"
-                  className="h-8 w-44 border border-[var(--t-border-strong)] bg-[var(--t-surface)] pr-2.5 pl-8 text-[12px] text-[var(--t-text)] placeholder-[var(--t-text-muted)] focus:border-[var(--t-accent)] focus:outline-none"
-                />
-              </div>
-
-              <div className="inline-flex border border-[var(--t-border)] bg-[var(--t-surface)] p-0.5">
-                {SUBJECT_TYPE_FILTERS.map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setSubjectTypeFilter(type)}
-                    className={`px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                      subjectTypeFilter === type
-                        ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                        : 'text-[var(--t-text-secondary)] hover:text-[var(--t-text)]'
-                    }`}
+          <div className="mt-4 flex items-center gap-4">
+            <div className="relative h-[156px] w-[156px] shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={gradeDistributionData}
+                    dataKey="count"
+                    nameKey="grade"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={46}
+                    outerRadius={70}
+                    paddingAngle={2}
+                    onClick={(_entry, index) => {
+                      const grade = gradeDistributionData[index]?.grade;
+                      if (grade) {
+                        setSelectedGradeFilter((prev) =>
+                          prev === grade ? null : grade
+                        );
+                      }
+                    }}
                   >
-                    {type}
+                    {gradeDistributionData.map((entry) => (
+                      <Cell
+                        key={entry.grade}
+                        fill={entry.color}
+                        cursor="pointer"
+                        opacity={
+                          !selectedGradeFilter || selectedGradeFilter === entry.grade
+                            ? 1
+                            : 0.25
+                        }
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value, name) => [`${value} papers`, `Grade ${name}`]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-mono text-[20px] font-bold text-[var(--t-masthead)] tabular-nums">
+                  {scopeRows.length}
+                </span>
+                <span className="text-[11px] text-[var(--t-text-muted)]">papers</span>
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-wrap gap-1.5">
+              {gradeDistributionData.map((item) => (
+                <button
+                  key={item.grade}
+                  type="button"
+                  onClick={() =>
+                    setSelectedGradeFilter((prev) =>
+                      prev === item.grade ? null : item.grade
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold transition-all active:scale-[0.96] ${
+                    selectedGradeFilter === item.grade
+                      ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)] text-[var(--t-masthead)]'
+                      : 'border-[var(--t-border)] bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-strong)]'
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="font-mono">{item.grade}</span>
+                  <span className="font-mono text-[var(--t-text-muted)] tabular-nums">
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {performanceSignals.closestUpgrade.length > 0 && (
+            <div className="mt-4 border-t border-[var(--t-border)] pt-3.5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-semibold text-[var(--t-masthead)]">
+                  Closest Grade Upgrades
+                </span>
+                <span className="text-[var(--t-text-muted)]">Click to simulate</span>
+              </div>
+              <div className="mt-2 divide-y divide-[var(--t-border)]">
+                {performanceSignals.closestUpgrade.map(({ row, gap }) => (
+                  <button
+                    key={row.rowKey}
+                    type="button"
+                    onClick={() => applyQuickBoost(row, gap)}
+                    className="flex w-full items-center justify-between gap-2 py-1.5 text-left text-[12px] transition-colors hover:text-[var(--t-accent)]"
+                  >
+                    <span className="truncate font-medium text-[var(--t-text)]">
+                      {row.subjectName}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--t-accent)] tabular-nums">
+                      +{gap.gap} → {gap.targetGrade}
+                    </span>
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+      </section>
 
-              {(selectedGradeFilter || subjectQuery || subjectTypeFilter !== 'All') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedGradeFilter(null);
-                    setSubjectQuery('');
-                    setSubjectTypeFilter('All');
-                  }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--t-accent)] hover:underline"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                  <span>Reset</span>
-                </button>
-              )}
+      {/* Internal vs. External Composition Card */}
+      <section className="pro-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[var(--t-masthead)]">
+              Internal vs. External Breakdown
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
+              Top papers in active scope · Dashed line indicates the 40-mark pass threshold.
+            </p>
+          </div>
+          <div className="flex items-center gap-5 text-[12px]">
+            <div>
+              <span className="text-[var(--t-text-muted)]">Theory Avg </span>
+              <AnimatedNumber
+                value={performanceSignals.theoryAvg}
+                decimals={1}
+                className="font-mono font-semibold text-[var(--t-masthead)]"
+              />
+            </div>
+            <div>
+              <span className="text-[var(--t-text-muted)]">Practical Avg </span>
+              <AnimatedNumber
+                value={performanceSignals.practicalAvg}
+                decimals={1}
+                className="font-mono font-semibold text-[var(--t-masthead)]"
+              />
             </div>
           </div>
+        </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] border-collapse text-left text-[12px]">
-              <thead>
-                <tr className="border-b border-[var(--t-border)] bg-[var(--t-surface)] text-[11px] font-semibold text-[var(--t-text-muted)]">
-                  <th className="px-5 py-3 sm:px-8">
-                    <button
-                      type="button"
-                      onClick={() => handleSort('code')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
-                    >
-                      <span>Paper</span>
-                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">Subject</th>
-                  <th className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort('credits')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
-                    >
-                      <span>Cr</span>
-                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort('internal')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
-                    >
-                      <span>Int</span>
-                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort('external')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
-                    >
-                      <span>Ext</span>
-                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort('total')}
-                      className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
-                    >
-                      <span>{simulateMode ? 'Simulate' : 'Total'}</span>
-                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </th>
-                  <th className="px-5 py-3 text-right sm:px-8">Grade</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--t-border)]">
-                {filteredRows.map((row) => {
-                  const isExpanded = expandedRowKey === row.rowKey;
-                  const nextGap = getNextGradeGap(row.total);
-                  const internalPct = Math.min(100, row.internal);
-                  const externalPct = Math.min(100 - internalPct, row.external);
+        <div className="mt-4 h-[210px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={subjectBarsData}
+              margin={{ top: 8, right: 10, left: -18, bottom: 4 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke={activeTheme.chart.grid}
+              />
+              <XAxis
+                dataKey="code"
+                tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
+                axisLine={{ stroke: activeTheme.chart.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                domain={[0, 100]}
+                tick={{ fill: activeTheme.chart.tick, fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={tooltipStyle} />
+              <ReferenceLine
+                y={40}
+                stroke={activeTheme.vars.danger}
+                strokeDasharray="4 4"
+              />
+              <Bar
+                dataKey="internal"
+                stackId="marks"
+                name="Internal"
+                fill={activeTheme.chart.secondary}
+                radius={[0, 0, 0, 0]}
+              />
+              <Bar
+                dataKey="external"
+                stackId="marks"
+                name="External"
+                fill={activeTheme.chart.primary}
+                radius={[4, 4, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
 
-                  return (
-                    <Fragment key={row.rowKey}>
-                      <tr
-                        onClick={() =>
-                          setExpandedRowKey((prev) =>
-                            prev === row.rowKey ? null : row.rowKey
-                          )
-                        }
-                        className={`cursor-pointer transition-colors duration-100 ${
-                          row.isModified
-                            ? 'bg-[var(--t-accent-soft)]/50 hover:bg-[var(--t-accent-soft)]/75'
-                            : isExpanded
-                              ? 'bg-[var(--t-surface)]'
-                              : 'hover:bg-[var(--t-surface)]'
-                        }`}
-                      >
-                        <td className="px-5 py-3.5 font-mono font-medium text-[var(--t-text)] tabular-nums sm:px-8">
-                          <span className="inline-flex items-center gap-1.5">
-                            <ChevronDown
-                              className={`h-3 w-3 text-[var(--t-text-muted)] transition-transform duration-150 ${
-                                isExpanded ? 'rotate-180 text-[var(--t-accent)]' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <span>{row.paperCode}</span>
-                            <span className="text-[10px] text-[var(--t-text-muted)]">
-                              S{row.semester}
-                            </span>
+      {/* High-Density Subject Marks Ledger */}
+      <section className="pro-card overflow-hidden">
+        <div className="flex flex-col justify-between gap-3 border-b border-[var(--t-border)] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[var(--t-masthead)]">
+              Subject Marks Ledger
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
+              {filteredRows.length} of {scopeRows.length} papers
+              {selectedGradeFilter ? ` · Grade ${selectedGradeFilter}` : ''} · Click any row for breakdown &amp; syllabus
+            </p>
+          </div>
+
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={subjectQuery}
+                onChange={(e) => setSubjectQuery(e.target.value)}
+                placeholder="Filter papers…"
+                aria-label="Filter subjects in ledger"
+                className="pro-input h-8 w-44 pr-3 pl-8 text-[12px] placeholder-[var(--t-text-muted)]"
+              />
+            </div>
+
+            <div className="inline-flex rounded-full bg-[var(--t-surface-alt)] p-0.5">
+              {SUBJECT_TYPE_FILTERS.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setSubjectTypeFilter(type)}
+                  className={`rounded-full px-3 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
+                    subjectTypeFilter === type
+                      ? 'ios-liquid-pill text-[var(--t-masthead)]'
+                      : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
+                  }`}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
+
+            {(selectedGradeFilter || subjectQuery || subjectTypeFilter !== 'All') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGradeFilter(null);
+                  setSubjectQuery('');
+                  setSubjectTypeFilter('All');
+                }}
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--t-accent)] hover:underline"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[660px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-[var(--t-border)] bg-[var(--t-surface-alt)]/70 text-[11px] font-semibold text-[var(--t-text-muted)]">
+                <th className="px-5 py-3 sm:px-6">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('code')}
+                    className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
+                  >
+                    <span>Paper</span>
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th className="px-4 py-3">Subject</th>
+                <th className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('credits')}
+                    className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
+                  >
+                    <span>Cr</span>
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('internal')}
+                    className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
+                  >
+                    <span>Int</span>
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('external')}
+                    className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
+                  >
+                    <span>Ext</span>
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('total')}
+                    className="inline-flex items-center gap-1 hover:text-[var(--t-text)]"
+                  >
+                    <span>{simulateMode ? 'Simulate' : 'Total'}</span>
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-right sm:px-6">Grade</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--t-border)]">
+              {filteredRows.map((row) => {
+                const isExpanded = expandedRowKey === row.rowKey;
+                const nextGap = getNextGradeGap(row.total);
+                const internalPct = Math.min(100, row.internal);
+                const externalPct = Math.min(100 - internalPct, row.external);
+
+                return (
+                  <Fragment key={row.rowKey}>
+                    <tr
+                      onClick={() =>
+                        setExpandedRowKey((prev) =>
+                          prev === row.rowKey ? null : row.rowKey
+                        )
+                      }
+                      className={`cursor-pointer transition-colors duration-100 ${
+                        row.isModified
+                          ? 'bg-[var(--t-accent-soft)]/50 hover:bg-[var(--t-accent-soft)]/75'
+                          : isExpanded
+                            ? 'bg-[var(--t-surface-alt)]/55'
+                            : 'hover:bg-[var(--t-surface-alt)]/45'
+                      }`}
+                    >
+                      <td className="px-5 py-3 font-mono text-[12px] font-medium text-[var(--t-text)] tabular-nums sm:px-6">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 text-[var(--t-text-muted)] transition-transform duration-150 ${
+                              isExpanded ? 'rotate-180 text-[var(--t-accent)]' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>{row.paperCode}</span>
+                          <span className="text-[11px] text-[var(--t-text-muted)]">
+                            S{row.semester}
                           </span>
-                        </td>
-                        <td className="px-4 py-3.5 font-medium text-[var(--t-text)]">
-                          <span>{row.subjectName}</span>
-                          {row.isModified && (
-                            <span className="ml-2 font-mono text-[10px] text-[var(--t-accent)]">
-                              (was {row.originalTotal})
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-[var(--t-text-secondary)] tabular-nums">
-                          {row.credits}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-[var(--t-text-secondary)] tabular-nums">
-                          {row.internal}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-[var(--t-text-secondary)] tabular-nums">
-                          {row.external}
-                        </td>
-                        <td
-                          className="px-4 py-3.5 text-right font-mono font-semibold text-[var(--t-masthead)] tabular-nums"
-                          onClick={(e) => {
-                            if (simulateMode) e.stopPropagation();
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-medium text-[var(--t-text)]">
+                        <span>{row.subjectName}</span>
+                        {row.isModified && (
+                          <span className="ml-2 font-mono text-[11px] text-[var(--t-accent)]">
+                            (was {row.originalTotal})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[12px] text-[var(--t-text-secondary)] tabular-nums">
+                        {row.credits}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[12px] text-[var(--t-text-secondary)] tabular-nums">
+                        {row.internal}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[12px] text-[var(--t-text-secondary)] tabular-nums">
+                        {row.external}
+                      </td>
+                      <td
+                        className="px-4 py-3 text-right font-mono font-semibold text-[var(--t-masthead)] tabular-nums"
+                        onClick={(e) => {
+                          if (simulateMode) e.stopPropagation();
+                        }}
+                      >
+                        {simulateMode ? (
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              aria-label={`Decrease marks for ${row.subjectName}`}
+                              onClick={() =>
+                                updateSimulatedMark(
+                                  row.rowKey,
+                                  row.originalTotal,
+                                  row.total - 1
+                                )
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--t-border-strong)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-text)]"
+                            >
+                              <Minus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={row.total}
+                              aria-label={`Simulate total marks for ${row.subjectName}`}
+                              onChange={(e) =>
+                                updateSimulatedMark(
+                                  row.rowKey,
+                                  row.originalTotal,
+                                  Number(e.target.value)
+                                )
+                              }
+                              className="sim-slider w-20"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Increase marks for ${row.subjectName}`}
+                              onClick={() =>
+                                updateSimulatedMark(
+                                  row.rowKey,
+                                  row.originalTotal,
+                                  row.total + 1
+                                )
+                              }
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--t-border-strong)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-text)]"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <span className="w-7 text-right">{row.total}</span>
+                          </div>
+                        ) : (
+                          row.total
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono font-bold tabular-nums sm:px-6">
+                        <span
+                          style={{
+                            color:
+                              activeTheme.chart.grades[row.grade] ??
+                              activeTheme.vars.text,
                           }}
                         >
-                          {simulateMode ? (
-                            <div className="inline-flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                aria-label={`Decrease marks for ${row.subjectName}`}
-                                onClick={() =>
-                                  updateSimulatedMark(
-                                    row.rowKey,
-                                    row.originalTotal,
-                                    row.total - 1
-                                  )
-                                }
-                                className="inline-flex h-6 w-6 items-center justify-center border border-[var(--t-border-strong)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-text)]"
-                              >
-                                <Minus className="h-3 w-3" aria-hidden="true" />
-                              </button>
-                              <input
-                                type="range"
-                                min={0}
-                                max={100}
-                                value={row.total}
-                                aria-label={`Simulate total marks for ${row.subjectName}`}
-                                onChange={(e) =>
-                                  updateSimulatedMark(
-                                    row.rowKey,
-                                    row.originalTotal,
-                                    Number(e.target.value)
-                                  )
-                                }
-                                className="sim-slider w-20"
-                              />
-                              <button
-                                type="button"
-                                aria-label={`Increase marks for ${row.subjectName}`}
-                                onClick={() =>
-                                  updateSimulatedMark(
-                                    row.rowKey,
-                                    row.originalTotal,
-                                    row.total + 1
-                                  )
-                                }
-                                className="inline-flex h-6 w-6 items-center justify-center border border-[var(--t-border-strong)] bg-[var(--t-surface)] text-[var(--t-text-secondary)] hover:border-[var(--t-accent)] hover:text-[var(--t-text)]"
-                              >
-                                <Plus className="h-3 w-3" aria-hidden="true" />
-                              </button>
-                              <span className="w-7 text-right">{row.total}</span>
-                            </div>
-                          ) : (
-                            row.total
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-mono font-bold tabular-nums sm:px-8">
-                          <span
-                            style={{
-                              color:
-                                activeTheme.chart.grades[row.grade] ??
-                                activeTheme.vars.text,
-                            }}
-                          >
-                            {row.grade}
-                          </span>
-                        </td>
-                      </tr>
+                          {row.grade}
+                        </span>
+                      </td>
+                    </tr>
 
-                      {isExpanded && (
-                        <tr className="bg-[var(--t-surface-alt)]/45">
-                          <td colSpan={7} className="px-5 py-4 sm:px-8">
-                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                              <div className="flex-1 space-y-2">
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--t-text-muted)]">
-                                  <span>
-                                    Type:{' '}
-                                    <strong className="font-semibold text-[var(--t-text)]">
-                                      {row.type}
-                                    </strong>
-                                  </span>
-                                  <span>·</span>
-                                  <span className="font-mono tabular-nums">
-                                    Weighted Points:{' '}
-                                    <strong className="text-[var(--t-text)]">
-                                      {row.credits} × {row.gradePoints} ={' '}
-                                      {row.credits * row.gradePoints}
-                                    </strong>
-                                  </span>
-                                  {nextGap && (
-                                    <>
-                                      <span>·</span>
-                                      <span className="font-mono font-semibold text-[var(--t-accent)] tabular-nums">
-                                        +{nextGap.gap} marks to {nextGap.targetGrade}
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
+                    {isExpanded && (
+                      <tr className="bg-[var(--t-surface-alt)]/40">
+                        <td colSpan={7} className="px-5 py-4 sm:px-6">
+                          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                            <div className="flex-1 space-y-2">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--t-text-muted)]">
+                                <span>
+                                  Type:{' '}
+                                  <strong className="font-semibold text-[var(--t-text)]">
+                                    {row.type}
+                                  </strong>
+                                </span>
+                                <span>·</span>
+                                <span className="font-mono tabular-nums">
+                                  Weighted Points:{' '}
+                                  <strong className="text-[var(--t-text)]">
+                                    {row.credits} × {row.gradePoints} ={' '}
+                                    {row.credits * row.gradePoints}
+                                  </strong>
+                                </span>
+                                {nextGap && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="font-mono font-semibold text-[var(--t-accent)] tabular-nums">
+                                      +{nextGap.gap} marks to {nextGap.targetGrade}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
 
-                                <div className="relative h-2 w-full max-w-md overflow-hidden bg-[var(--t-surface-alt)]">
-                                  <div className="flex h-full w-full">
-                                    <div
-                                      style={{
-                                        width: `${internalPct}%`,
-                                        backgroundColor: activeTheme.chart.secondary,
-                                      }}
-                                    />
-                                    <div
-                                      style={{
-                                        width: `${externalPct}%`,
-                                        backgroundColor: activeTheme.chart.primary,
-                                      }}
-                                    />
-                                  </div>
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute top-0 bottom-0 left-[40%] w-px bg-[var(--t-danger)]"
+                              <div className="relative h-2 w-full max-w-md overflow-hidden rounded-full bg-[var(--t-border)]">
+                                <div className="flex h-full w-full">
+                                  <div
+                                    style={{
+                                      width: `${internalPct}%`,
+                                      backgroundColor: activeTheme.chart.secondary,
+                                    }}
+                                  />
+                                  <div
+                                    style={{
+                                      width: `${externalPct}%`,
+                                      backgroundColor: activeTheme.chart.primary,
+                                    }}
                                   />
                                 </div>
-
-                                <div className="flex items-center gap-4 font-mono text-[10px] text-[var(--t-text-muted)] tabular-nums">
-                                  <span>Internal {row.internal}</span>
-                                  <span>External {row.external}</span>
-                                  <span>Total {row.total}/100</span>
-                                </div>
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute top-0 bottom-0 left-[40%] w-px bg-[var(--t-danger)]"
+                                />
                               </div>
 
-                              <div className="no-print flex shrink-0 flex-wrap items-center gap-2">
-                                {nextGap && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      applyQuickBoost(row, nextGap);
-                                    }}
-                                    className="inline-flex h-8 items-center gap-1.5 border border-[var(--t-border-strong)] bg-[var(--t-surface)] px-3 text-[11px] font-semibold text-[var(--t-masthead)] hover:border-[var(--t-accent)]"
-                                  >
-                                    <SlidersHorizontal className="h-3 w-3 text-[var(--t-accent)]" aria-hidden="true" />
-                                    <span>Simulate {nextGap.targetGrade}</span>
-                                  </button>
-                                )}
-
-                                {onOpenResourceForSubject && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onOpenResourceForSubject({
-                                        subjectCode: row.paperCode,
-                                        subjectName: row.subjectName,
-                                        programmeShort: student.programmeShort,
-                                        semester: row.semester,
-                                      });
-                                    }}
-                                    className="inline-flex h-8 items-center gap-1.5 bg-[var(--t-accent)] px-3 text-[11px] font-semibold text-[var(--t-accent-text)] hover:bg-[var(--t-accent-hover)]"
-                                  >
-                                    <BookOpen className="h-3 w-3" aria-hidden="true" />
-                                    <span>Open Syllabus</span>
-                                  </button>
-                                )}
+                              <div className="flex items-center gap-4 font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
+                                <span>Internal {row.internal}</span>
+                                <span>External {row.external}</span>
+                                <span>Total {row.total}/100</span>
                               </div>
                             </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+
+                            <div className="no-print flex shrink-0 flex-wrap items-center gap-2">
+                              {nextGap && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    applyQuickBoost(row, nextGap);
+                                  }}
+                                  className="pro-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-semibold"
+                                >
+                                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--t-accent)]" aria-hidden="true" />
+                                  <span>Simulate {nextGap.targetGrade}</span>
+                                </button>
+                              )}
+
+                              {onOpenResourceForSubject && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenResourceForSubject({
+                                      subjectCode: row.paperCode,
+                                      subjectName: row.subjectName,
+                                      programmeShort: student.programmeShort,
+                                      semester: row.semester,
+                                    });
+                                  }}
+                                  className="pro-btn-primary inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-semibold"
+                                >
+                                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Open Syllabus</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <ShareCardModal
         open={shareOpen}

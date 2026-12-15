@@ -5,14 +5,27 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Cloud, LogOut, Menu, Palette, Search, X } from 'lucide-react';
+import {
+  BarChart3,
+  BookOpen,
+  Check,
+  Cloud,
+  Compass,
+  LogOut,
+  Moon,
+  Palette,
+  Search,
+  Sun,
+  Trophy,
+} from 'lucide-react';
 import { THEME_EDITIONS } from '../../lib/themes';
+import { PWAInstallButton } from '../ui/PWAInstallButton.jsx';
 
-const NAV_LINKS = [
-  { id: 'login', label: 'Portal' },
-  { id: 'result', label: 'Analytics' },
-  { id: 'resources', label: 'Resources' },
-  { id: 'leaderboard', label: 'Leaderboard' },
+const NAV_TABS = [
+  { id: 'login', label: 'Portal', mobileLabel: 'Portal', icon: Compass },
+  { id: 'result', label: 'Analytics', mobileLabel: 'Results', icon: BarChart3 },
+  { id: 'leaderboard', label: 'Leaderboard', mobileLabel: 'Ranks', icon: Trophy },
+  { id: 'resources', label: 'Resources', mobileLabel: 'Study', icon: BookOpen },
 ];
 
 export function TopNav({
@@ -20,306 +33,398 @@ export function TopNav({
   onChangeTab,
   activeTheme,
   onSelectTheme,
+  onToggleDarkMode,
   firebaseUser,
   authBusy,
   onSignInGoogle,
   onSignOutGoogle,
   onOpenCommandPalette,
+  onlineCount = 1,
 }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const themeMenuRef = useRef(null);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const themeRef = useRef(null);
 
   useEffect(() => {
-    if (!themeMenuOpen) return;
-    const handleClickOutside = (e) => {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target)) {
-        setThemeMenuOpen(false);
+    if (!themeOpen) return;
+    const onDown = (e) => {
+      if (themeRef.current && !themeRef.current.contains(e.target)) {
+        setThemeOpen(false);
       }
     };
-    const handleKey = (e) => {
-      if (e.key === 'Escape') setThemeMenuOpen(false);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setThemeOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
     };
-  }, [themeMenuOpen]);
+  }, [themeOpen]);
 
   return (
-    <header
-      className="no-print sticky top-0 z-40 border-b border-[var(--t-border)] backdrop-blur-md transition-colors duration-150"
-      style={{ background: 'var(--t-header-bg)' }}
-    >
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-8 px-5 sm:px-8 lg:px-10">
-        {/* Zone 1: Editorial Wordmark */}
-        <button
-          type="button"
-          onClick={() => {
-            onChangeTab('login');
-            setMobileOpen(false);
-          }}
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left"
-          aria-label="IPU Result Home"
-        >
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center border border-[var(--t-accent)] bg-[var(--t-accent-soft)] font-mono text-[11px] font-bold tracking-tight text-[var(--t-accent)]"
-          >
-            IR
-          </span>
-          <span className="font-display text-[16px] font-bold tracking-[-0.03em] text-[var(--t-masthead)]">
-            IPU Result
-          </span>
-        </button>
-
-        {/* Zone 2: Typographic Nav Links with Flush Bottom Underline */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden h-full items-center gap-7 md:flex"
-        >
-          {NAV_LINKS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeTab(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex h-full items-center text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
-                  isActive
-                    ? 'text-[var(--t-masthead)] font-semibold'
-                    : 'text-[var(--t-text-muted)] hover:text-[var(--t-text)]'
-                }`}
-              >
-                <span>{item.label}</span>
-                {isActive && (
-                  <motion.span
-                    layoutId="topnav-active-underline"
-                    transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                    className="absolute right-0 bottom-[-1px] left-0 h-[2px] bg-[var(--t-accent)]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: Minimal Utility Controls */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              aria-label="Open quick command palette"
-              title="Quick search & commands (⌘K or /)"
-              className="inline-flex h-9 items-center gap-2 border border-[var(--t-border)] bg-[var(--t-surface)] px-2.5 text-[12px] font-medium text-[var(--t-text-muted)] whitespace-nowrap transition-colors duration-150 hover:border-[var(--t-border-strong)] hover:text-[var(--t-text)]"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden font-mono text-[10px] lg:inline">⌘K</span>
-            </button>
-          )}
-
-          <div ref={themeMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setThemeMenuOpen((prev) => !prev)}
-              aria-expanded={themeMenuOpen}
-              aria-haspopup="menu"
-              className="inline-flex h-9 items-center gap-2 border border-[var(--t-border)] bg-[var(--t-surface)] px-3 text-[12px] font-medium text-[var(--t-text)] whitespace-nowrap transition-colors duration-150 hover:border-[var(--t-border-strong)]"
-            >
-              <span className="flex items-center -space-x-1" aria-hidden="true">
-                {activeTheme.swatches.map((hex, i) => (
-                  <span
-                    key={i}
-                    className="h-2.5 w-2.5 rounded-full border border-[var(--t-surface)]"
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-              </span>
-              <span className="hidden sm:inline">{activeTheme.name}</span>
-              <Palette
-                className="h-3.5 w-3.5 text-[var(--t-text-muted)] sm:hidden"
-                aria-hidden="true"
-              />
-            </button>
-
-            <AnimatePresence>
-              {themeMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  transition={{ duration: 0.14 }}
-                  role="menu"
-                  aria-label="Colour theme editions"
-                  className="absolute right-0 mt-2 w-[340px] max-w-[calc(100vw-2rem)] border border-[var(--t-border-strong)] bg-[var(--t-surface)] shadow-xl"
-                >
-                  <div className="border-b border-[var(--t-border)] px-4 py-3">
-                    <p className="text-[12px] font-semibold text-[var(--t-masthead)]">
-                      Colour theme
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-[var(--t-text-muted)]">
-                      Recolours every page, chart and control. Layout stays the same.
-                    </p>
-                  </div>
-
-                  <div className="max-h-[68vh] divide-y divide-[var(--t-border)] overflow-y-auto">
-                    {THEME_EDITIONS.map((edition) => {
-                      const selected = edition.id === activeTheme.id;
-                      return (
-                        <button
-                          key={edition.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={selected}
-                          onClick={() => {
-                            onSelectTheme(edition.id);
-                            setThemeMenuOpen(false);
-                          }}
-                          className={`flex w-full items-start justify-between gap-3 px-4 py-2.5 text-left transition-colors duration-100 ${
-                            selected
-                              ? 'bg-[var(--t-surface-alt)]'
-                              : 'hover:bg-[var(--t-surface-alt)]/55'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[12px] font-semibold text-[var(--t-text)]">
-                                {edition.name}
-                              </span>
-                              {selected && (
-                                <Check
-                                  className="h-3.5 w-3.5 shrink-0 text-[var(--t-accent)]"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </div>
-                            <p className="mt-0.5 text-[11px] leading-snug text-[var(--t-text-muted)]">
-                              {edition.description}
-                            </p>
-                          </div>
-
-                          <div
-                            className="mt-0.5 flex shrink-0 overflow-hidden border border-[var(--t-border)]"
-                            aria-hidden="true"
-                          >
-                            {edition.swatches.map((hex, i) => (
-                              <span
-                                key={i}
-                                className="h-4 w-3"
-                                style={{ backgroundColor: hex }}
-                              />
-                            ))}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {firebaseUser ? (
-            <button
-              type="button"
-              onClick={onSignOutGoogle}
-              disabled={authBusy}
-              title={`Synced as ${firebaseUser.displayName || firebaseUser.email} — Click to sign out`}
-              className="hidden h-9 items-center gap-1.5 border border-[var(--t-border)] bg-[var(--t-surface)] px-3 text-[12px] font-medium text-[var(--t-text)] whitespace-nowrap transition-colors duration-150 hover:border-[var(--t-border-strong)] sm:inline-flex"
-            >
-              <span className="max-w-[84px] truncate">
-                {firebaseUser.displayName?.split(' ')[0] || 'Synced'}
-              </span>
-              <LogOut
-                className="h-3.5 w-3.5 shrink-0 text-[var(--t-text-muted)]"
-                aria-hidden="true"
-              />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onSignInGoogle}
-              disabled={authBusy}
-              title="Sign in with Google to sync your leaderboard rank & bookmarks across devices"
-              className="signal-cta hidden h-9 items-center gap-1.5 px-3.5 text-[12px] font-semibold whitespace-nowrap sm:inline-flex"
-            >
-              <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{authBusy ? 'Syncing…' : 'Cloud Sync'}</span>
-            </button>
-          )}
-
+    <>
+      {/* DESKTOP FIXED TOP LIQUID GLASS BAR (md and above) */}
+      <header className="no-print pointer-events-none fixed inset-x-0 top-3 z-40 hidden px-4 md:block lg:px-6">
+        <div className="ios-liquid-glass pointer-events-auto mx-auto flex h-[52px] max-w-[1120px] items-center justify-between gap-3 rounded-full px-2.5">
+          {/* Minimal Bespoke Brand Mark */}
           <button
             type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-9 w-9 items-center justify-center border border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-text)] md:hidden"
+            onClick={() => onChangeTab('login')}
+            className="inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1.5 transition-opacity hover:opacity-80 active:scale-[0.98]"
+            aria-label="IPU Result Home"
           >
-            {mobileOpen ? (
-              <X className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Menu className="h-4 w-4" aria-hidden="true" />
-            )}
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--t-masthead)] font-display text-[11px] font-bold tracking-tight text-[var(--t-bg)]"
+            >
+              IR
+            </span>
+            <span className="font-display text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--t-masthead)] whitespace-nowrap">
+              IPU Result
+            </span>
           </button>
-        </div>
-      </div>
 
-      {mobileOpen && (
-        <div className="border-t border-[var(--t-border)] bg-[var(--t-surface)] px-5 py-3 md:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col divide-y divide-[var(--t-border)]">
-            {NAV_LINKS.map((item) => {
-              const isActive = activeTab === item.id;
+          {/* Center Liquid Glass Segmented Navigation */}
+          <nav
+            aria-label="Primary navigation"
+            className="relative flex items-center gap-0.5 rounded-full bg-[var(--t-surface-alt)]/75 p-1"
+          >
+            {NAV_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
               return (
                 <button
-                  key={item.id}
+                  key={tab.id}
                   type="button"
-                  onClick={() => {
-                    onChangeTab(item.id);
-                    setMobileOpen(false);
-                  }}
-                  className={`flex min-h-[44px] items-center justify-between py-2 text-left text-[14px] font-medium transition-colors duration-150 ${
+                  onClick={() => onChangeTab(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative z-10 inline-flex h-[32px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ${
                     isActive
-                      ? 'font-semibold text-[var(--t-accent)]'
-                      : 'text-[var(--t-text-secondary)]'
+                      ? 'font-semibold text-[var(--t-masthead)]'
+                      : 'text-[var(--t-text-secondary)] hover:text-[var(--t-masthead)]'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="desktop-liquid-tab"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="ios-liquid-pill absolute inset-0 -z-10 rounded-full"
+                    />
+                  )}
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isActive ? 'text-[var(--t-accent)]' : 'text-[var(--t-text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
-            <div className="pt-3">
-              {firebaseUser ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSignOutGoogle();
-                    setMobileOpen(false);
-                  }}
-                  className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-[var(--t-text-secondary)]"
-                >
-                  <span>Synced: {firebaseUser.email}</span>
-                  <span className="text-[var(--t-accent)]">Sign out</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSignInGoogle();
-                    setMobileOpen(false);
-                  }}
-                  className="flex min-h-[40px] w-full items-center gap-2 text-xs font-semibold text-[var(--t-masthead)]"
-                >
-                  <Cloud className="h-3.5 w-3.5 text-[var(--t-accent)]" aria-hidden="true" />
-                  <span>Sign in with Google for Cloud Sync</span>
-                </button>
-              )}
-            </div>
           </nav>
+
+          {/* Right Utilities: Live Online + Search + Theme + Sync */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Live Online Presence */}
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label={`${onlineCount} ${onlineCount === 1 ? 'person' : 'people'} currently online`}
+              title={`${onlineCount} ${onlineCount === 1 ? 'person' : 'people'} currently active`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)]/80 px-2.5 text-[12px] text-[var(--t-text-secondary)] whitespace-nowrap select-none"
+            >
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--t-success)] opacity-55" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--t-success)]" />
+              </span>
+              <span className="font-mono text-[12px] font-semibold text-[var(--t-masthead)] tabular-nums">
+                {onlineCount}
+              </span>
+              <span className="hidden text-[11px] text-[var(--t-text-muted)] lg:inline">
+                online
+              </span>
+            </div>
+
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                aria-label="Quick search"
+                title="Quick search (⌘K)"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)]/80 px-2.5 text-[12px] text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)] active:scale-[0.96]"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden font-mono text-[11px] text-[var(--t-text-muted)] xl:inline">
+                  ⌘K
+                </span>
+              </button>
+            )}
+
+            {/* Theme Switcher Popover */}
+            <div ref={themeRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeOpen((prev) => !prev)}
+                aria-label="Appearance and themes"
+                aria-expanded={themeOpen}
+                title="Appearance"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)]/80 text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)] active:scale-[0.95]"
+              >
+                {activeTheme.isDark ? (
+                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+
+              <AnimatePresence>
+                {themeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: 0.14 }}
+                    className="ios-liquid-glass absolute top-full right-0 z-50 mt-2.5 w-56 rounded-[20px] p-2"
+                  >
+                    <div className="flex items-center justify-between px-2.5 py-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--t-text-muted)]">
+                        <Palette className="h-3 w-3" aria-hidden="true" />
+                        Appearance
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onToggleDarkMode}
+                        className="text-[11px] font-semibold text-[var(--t-accent)] hover:underline"
+                      >
+                        {activeTheme.isDark ? 'Light' : 'Dark'}
+                      </button>
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      {THEME_EDITIONS.map((edition) => {
+                        const selected = edition.id === activeTheme.id;
+                        return (
+                          <button
+                            key={edition.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectTheme(edition.id);
+                              setThemeOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-[12px] px-2.5 py-2 text-left text-[12px] transition-colors ${
+                              selected
+                                ? 'bg-[var(--t-accent-soft)] font-semibold text-[var(--t-accent)]'
+                                : 'text-[var(--t-text-secondary)] hover:bg-[var(--t-surface-alt)] hover:text-[var(--t-masthead)]'
+                            }`}
+                          >
+                            <span className="truncate">{edition.name}</span>
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              <span
+                                className="flex overflow-hidden rounded-full border border-[var(--t-border)]"
+                                aria-hidden="true"
+                              >
+                                {edition.swatches.map((hex, i) => (
+                                  <span
+                                    key={i}
+                                    className="h-2.5 w-2"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                              {selected && (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* PWA Install Button (auto-hides in standalone mode) */}
+            <PWAInstallButton />
+
+            {/* Cloud Sync Pill */}
+            {firebaseUser ? (
+              <button
+                type="button"
+                onClick={onSignOutGoogle}
+                disabled={authBusy}
+                title={`Signed in as ${firebaseUser.email} — Click to sign out`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)]/80 pr-2.5 pl-1 text-[12px] font-medium text-[var(--t-masthead)] transition-colors hover:bg-[var(--t-surface-hover)] active:scale-[0.97]"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--t-masthead)] text-[10px] font-bold text-[var(--t-bg)]">
+                  {(firebaseUser.displayName || 'U')[0].toUpperCase()}
+                </span>
+                <span className="hidden max-w-[70px] truncate lg:inline">
+                  {firebaseUser.displayName?.split(' ')[0] || 'Synced'}
+                </span>
+                <LogOut
+                  className="h-3 w-3 text-[var(--t-text-muted)]"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSignInGoogle}
+                disabled={authBusy}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-masthead)] px-3.5 text-[12px] font-semibold text-[var(--t-bg)] whitespace-nowrap transition-opacity hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
+              >
+                <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{authBusy ? 'Syncing…' : 'Sync'}</span>
+              </button>
+            )}
+          </div>
         </div>
-      )}
-    </header>
+      </header>
+
+      {/* MOBILE COMPACT FIXED TOP iOS TRANSLUCENT BAR (< md) */}
+      <header
+        className="no-print fixed inset-x-0 top-0 z-40 border-b border-[var(--t-border)] backdrop-blur-2xl md:hidden"
+        style={{
+          background: 'var(--t-header-bg)',
+          paddingTop: 'env(safe-area-inset-top)',
+        }}
+      >
+        <div className="flex h-[52px] items-center justify-between gap-2 px-4">
+          <button
+            type="button"
+            onClick={() => onChangeTab('login')}
+            className="inline-flex items-center gap-2 whitespace-nowrap active:scale-[0.97]"
+            aria-label="IPU Result Home"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--t-masthead)] font-display text-[11px] font-bold text-[var(--t-bg)]"
+            >
+              IR
+            </span>
+            <span className="font-display text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--t-masthead)]">
+              IPU Result
+            </span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            {/* Live Online Badge */}
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label={`${onlineCount} online`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--t-surface-alt)] px-2.5 text-[11px] font-semibold text-[var(--t-masthead)] select-none"
+            >
+              <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--t-success)] opacity-60" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--t-success)]" />
+              </span>
+              <span className="font-mono tabular-nums">{onlineCount}</span>
+            </div>
+
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                aria-label="Quick search"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] active:scale-[0.94]"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleDarkMode}
+              aria-label={activeTheme.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] active:scale-[0.94]"
+            >
+              {activeTheme.isDark ? (
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+
+            <PWAInstallButton compact />
+
+            {firebaseUser ? (
+              <button
+                type="button"
+                onClick={onSignOutGoogle}
+                disabled={authBusy}
+                aria-label="Sign out of Google Sync"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-accent-soft)] text-[var(--t-accent)] active:scale-[0.94]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSignInGoogle}
+                disabled={authBusy}
+                aria-label="Sign in with Google"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-masthead)] text-[var(--t-bg)] active:scale-[0.94]"
+              >
+                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+    </>
+  );
+}
+
+/**
+ * Floating iPhone iOS 26 Liquid Glass Bottom Tab Bar (Mobile Only)
+ */
+export function MobileLiquidDock({ activeTab, onChangeTab }) {
+  return (
+    <nav
+      aria-label="Mobile bottom navigation"
+      className="no-print ios-safe-bottom pointer-events-none fixed inset-x-4 z-40 md:hidden"
+    >
+      <div className="ios-liquid-glass pointer-events-auto mx-auto grid max-w-[390px] grid-cols-4 items-center gap-1 rounded-[30px] p-1.5">
+        {NAV_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onChangeTab(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative z-10 flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-[24px] px-1 transition-transform duration-150 active:scale-[0.94] ${
+                isActive
+                  ? 'text-[var(--t-accent)]'
+                  : 'text-[var(--t-text-secondary)]'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="mobile-liquid-tab"
+                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                  className="ios-liquid-pill absolute inset-0 -z-10 rounded-[24px]"
+                />
+              )}
+              <Icon
+                className="h-[19px] w-[19px]"
+                strokeWidth={isActive ? 2.2 : 1.8}
+                aria-hidden="true"
+              />
+              <span
+                className={`text-[10.5px] leading-none tracking-[-0.01em] ${
+                  isActive ? 'font-semibold' : 'font-medium'
+                }`}
+              >
+                {tab.mobileLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
