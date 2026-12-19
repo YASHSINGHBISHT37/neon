@@ -19,11 +19,14 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
+        "./client/src/*"
+      ],
+      "@shared/*": [
+        "./shared/*"
       ]
     },
     "noEmit": true
   },
-  "include": ["src", "api", "server.js", "vite.config.js"],
+  "include": ["client/src", "server", "shared", "api", "vite.config.js"],
   "exclude": ["dist"]
 }

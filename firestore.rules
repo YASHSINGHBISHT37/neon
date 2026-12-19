@@ -37,7 +37,7 @@ service cloud.firestore {
           'instituteName', 'programCode', 'programName', 'batch',
           'cgpa', 'latestSgpa', 'percentage', 'totalCredits', 'semesterCount',
           'semesterSummaries', 'topSubjects', 'semesters',
-          'avatarId', 'ownerUid', 'isPublic', 'createdAt', 'updatedAt'
+          'avatarId', 'avatarCustom', 'ownerUid', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && data.enrollmentNo is string
         && data.enrollmentNo == enrollmentNo
@@ -93,7 +93,8 @@ service cloud.firestore {
         ))
         && data.avatarId is number
         && data.avatarId >= 0
-        && data.avatarId <= 11
+        && data.avatarId <= 16
+        && (!('avatarCustom' in data) || data.avatarCustom is bool)
         && data.ownerUid is string
         && data.ownerUid.size() >= 1
         && data.ownerUid.size() <= 128
@@ -139,7 +140,7 @@ service cloud.firestore {
           'programCode', 'programName', 'batch', 'cgpa', 'latestSgpa',
           'percentage', 'totalCredits', 'semesterCount',
           'semesterSummaries', 'topSubjects', 'semesters',
-          'avatarId', 'isPublic', 'updatedAt'
+          'avatarId', 'avatarCustom', 'isPublic', 'updatedAt'
         ]);
 
       allow delete: if false;

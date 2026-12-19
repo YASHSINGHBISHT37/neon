@@ -88,7 +88,11 @@
         },
         "avatarId": {
           "type": "number",
-          "description": "Deterministic illustrated avatar index (0 to 11)."
+          "description": "Predefined illustrated avatar index (0 to 16)."
+        },
+        "avatarCustom": {
+          "type": "boolean",
+          "description": "True when the student explicitly picked their avatar via the picker."
         },
         "ownerUid": {
           "type": "string",
