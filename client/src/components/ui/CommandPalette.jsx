@@ -51,7 +51,7 @@ export function CommandPalette({
       {
         id: 'nav-login',
         group: 'Navigate',
-        label: 'Portal & PDF Import',
+        label: 'Result Lookup',
         hint: 'Fetch live results',
         icon: Globe,
         action: () => onSelectTab('login'),

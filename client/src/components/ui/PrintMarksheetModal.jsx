@@ -308,7 +308,7 @@ function MarksheetPage({
           <div>
             <p className="font-bold">Place: Delhi, India</p>
             <p className="mt-0.5 text-[8.5px] text-neutral-600">
-              Generated via IPU Result Finder
+              Generated via SemCheck
             </p>
           </div>
           <div className="text-right">

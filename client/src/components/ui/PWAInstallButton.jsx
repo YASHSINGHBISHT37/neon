@@ -87,7 +87,7 @@ export function PWAInstallButton({ compact = false, showFallbackGuide = false })
                 transition={{ duration: 0.16 }}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Install IPU Result App"
+                aria-label="Install SemCheck App"
                 onClick={() => setGuideOpen(false)}
                 className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-3 backdrop-blur-md sm:items-center sm:p-4"
               >
@@ -106,14 +106,14 @@ export function PWAInstallButton({ compact = false, showFallbackGuide = false })
                     <div className="flex items-center gap-3">
                       <img
                         src="/pwa-192x192.png"
-                        alt="IPU Result app icon"
+                        alt="SemCheck app icon"
                         width="44"
                         height="44"
                         className="h-11 w-11 rounded-[12px] shadow-sm"
                       />
                       <div>
                         <h3 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--t-masthead)]">
-                          Install IPU Result
+                          Install SemCheck
                         </h3>
                         <p className="text-[12px] text-[var(--t-text-muted)]">
                           Full-screen app with offline results

@@ -81,16 +81,16 @@ export function TopNav({
             type="button"
             onClick={() => onChangeTab('login')}
             className="inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1.5 transition-opacity hover:opacity-80 active:scale-[0.98]"
-            aria-label="IPU Result Home"
+            aria-label="SemCheck Home"
           >
             <span
               aria-hidden="true"
               className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--t-masthead)] font-display text-[11px] font-bold tracking-tight text-[var(--t-bg)]"
             >
-              IR
+              SC
             </span>
             <span className="font-display text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--t-masthead)] whitespace-nowrap">
-              IPU Result
+              SemCheck
             </span>
           </button>
 
@@ -285,16 +285,16 @@ export function TopNav({
             type="button"
             onClick={() => onChangeTab('login')}
             className="inline-flex items-center gap-2 whitespace-nowrap active:scale-[0.97]"
-            aria-label="IPU Result Home"
+            aria-label="SemCheck Home"
           >
             <span
               aria-hidden="true"
               className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--t-masthead)] font-display text-[11px] font-bold text-[var(--t-bg)]"
             >
-              IR
+              SC
             </span>
             <span className="font-display text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--t-masthead)]">
-              IPU Result
+              SemCheck
             </span>
           </button>
 

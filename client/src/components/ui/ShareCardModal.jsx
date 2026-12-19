@@ -86,7 +86,7 @@ export function ShareCardModal({
     ctx.textAlign = 'right';
     ctx.fillStyle = v.textMuted;
     ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('IPU Result', W - 92, 112);
+    ctx.fillText('SemCheck', W - 92, 112);
     ctx.textAlign = 'left';
 
     // Student Name

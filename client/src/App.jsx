@@ -160,12 +160,12 @@ export function App() {
 
   useEffect(() => {
     const titles = {
-      login: 'IPU Result — GGSIPU Results & Analytics',
-      result: 'Analytics · IPU Result',
-      leaderboard: 'Leaderboard · IPU Result',
-      resources: 'Study Resources · IPU Result',
+      login: 'SemCheck — GGSIPU Results & Analytics',
+      result: 'Analytics · SemCheck',
+      leaderboard: 'Leaderboard · SemCheck',
+      resources: 'Study Resources · SemCheck',
     };
-    document.title = titles[activeTab] || 'IPU Result';
+    document.title = titles[activeTab] || 'SemCheck';
 
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
@@ -539,7 +539,7 @@ export function App() {
                         : 'Privacy Policy'}
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                      IPU Result Finder · Independent Student Utility
+                      SemCheck · Independent Student Utility
                     </p>
                   </div>
                   <button
@@ -556,7 +556,7 @@ export function App() {
                   {legalModal === 'terms' ? (
                     <>
                       <p>
-                        IPU Result Finder is an independent academic analytics
+                        SemCheck is an independent academic analytics
                         tool for GGSIPU students and is not officially
                         affiliated with Guru Gobind Singh Indraprastha
                         University.
@@ -580,9 +580,9 @@ export function App() {
                         . Passwords are never stored or logged.
                       </p>
                       <p>
-                        When you fetch a result via the portal or upload a
-                        transcript, your academic details (name, enrollment
-                        number, institute, programme, semester marks, SGPA, and
+                        When you fetch a result via the portal, your academic
+                        details (name, enrollment number, institute, programme,
+                        semester marks, SGPA, and
                         CGPA) are synced automatically to the shared cohort
                         leaderboard so peers can view rankings and compare
                         progress. Passwords and personal credentials are never

@@ -14,11 +14,11 @@ import {
 } from '../../lib/avatars';
 
 const SIZE_MAP = {
-  xs: { box: 'h-7 w-7', pad: 'p-[2px]', text: 'text-[10px]', radius: 'rounded-full' },
-  sm: { box: 'h-9 w-9', pad: 'p-[2px]', text: 'text-[11px]', radius: 'rounded-full' },
-  md: { box: 'h-11 w-11', pad: 'p-[3px]', text: 'text-[13px]', radius: 'rounded-2xl' },
-  lg: { box: 'h-14 w-14', pad: 'p-[3px]', text: 'text-[16px]', radius: 'rounded-2xl' },
-  xl: { box: 'h-18 w-18', pad: 'p-[4px]', text: 'text-[20px]', radius: 'rounded-[22px]' },
+  xs: { box: 'h-7 w-7', text: 'text-[10px]' },
+  sm: { box: 'h-10 w-10', text: 'text-[11px]' },
+  md: { box: 'h-12 w-12', text: 'text-[13px]' },
+  lg: { box: 'h-16 w-16', text: 'text-[16px]' },
+  xl: { box: 'h-20 w-20', text: 'text-[20px]' },
 };
 
 function getInitials(name) {
@@ -31,7 +31,7 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function AvatarImage({ preset, name, pad, text, className = '' }) {
+function AvatarImage({ preset, name, text, className = '' }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -41,15 +41,13 @@ function AvatarImage({ preset, name, pad, text, className = '' }) {
   if (failed) {
     return (
       <span
-        className={`flex h-full w-full items-center justify-center font-display font-bold text-slate-700 select-none ${text}`}
+        className={`flex h-full w-full items-center justify-center rounded-full bg-[var(--t-surface-alt)] font-display font-bold text-[var(--t-masthead)] select-none ${text}`}
         aria-hidden="true"
       >
         {getInitials(name)}
       </span>
     );
   }
-
-  const isCover = preset.fit === 'cover';
 
   return (
     <img
@@ -58,13 +56,8 @@ function AvatarImage({ preset, name, pad, text, className = '' }) {
       draggable={false}
       loading="lazy"
       decoding="async"
-      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`h-full w-full select-none ${
-        isCover
-          ? 'object-cover object-center p-0'
-          : `object-contain object-center ${pad}`
-      } ${className}`}
+      className={`h-full w-full object-contain object-center select-none ${className}`}
     />
   );
 }
@@ -75,40 +68,23 @@ export function ProfileAvatar({
   enrollmentNo,
   name,
   size = 'sm',
-  rounded = 'auto',
   editable = false,
   onClick,
   className = '',
 }) {
   const preset = getAvatarPreset(avatarId, enrollmentNo, name, avatarCustom);
   const spec = SIZE_MAP[size] ?? SIZE_MAP.sm;
-  const radiusClass =
-    rounded === 'full'
-      ? 'rounded-full'
-      : rounded === 'square'
-        ? 'rounded-2xl'
-        : spec.radius;
 
-  const badge = (
+  const portrait = (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08),0_2px_8px_rgba(15,23,42,0.12)] ${spec.box} ${radiusClass} ${className}`}
-      style={{ backgroundColor: preset.bg }}
+      className={`relative inline-flex shrink-0 items-center justify-center ${spec.box} ${className}`}
       aria-hidden={onClick ? undefined : 'true'}
     >
-      <span
-        className={`flex h-full w-full items-center justify-center overflow-hidden ${radiusClass}`}
-      >
-        <AvatarImage
-          preset={preset}
-          name={name}
-          pad={spec.pad}
-          text={spec.text}
-        />
-      </span>
+      <AvatarImage preset={preset} name={name} text={spec.text} />
       {editable && (
         <span
           aria-hidden="true"
-          className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--t-surface)] bg-[var(--t-masthead)] text-[var(--t-bg)] shadow-xs transition-transform duration-150 group-hover:scale-105"
+          className="absolute right-0 bottom-0 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--t-surface)] bg-[var(--t-masthead)] text-[var(--t-bg)] shadow-xs transition-transform duration-150 group-hover:scale-105"
         >
           <Pencil className="h-2.5 w-2.5" />
         </span>
@@ -116,7 +92,7 @@ export function ProfileAvatar({
     </span>
   );
 
-  if (!onClick) return badge;
+  if (!onClick) return portrait;
 
   return (
     <button
@@ -124,9 +100,9 @@ export function ProfileAvatar({
       onClick={onClick}
       aria-label={`Change profile avatar for ${name || 'student'}`}
       title="Change profile avatar"
-      className={`group relative inline-flex shrink-0 cursor-pointer transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--t-accent)] active:scale-[0.96] ${radiusClass}`}
+      className="group relative inline-flex shrink-0 cursor-pointer rounded-full transition-transform duration-150 hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--t-accent)] active:scale-[0.95]"
     >
-      {badge}
+      {portrait}
     </button>
   );
 }
@@ -286,7 +262,7 @@ export function AvatarPickerModal({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setDraftId(preset.id)}
-                    className={`relative flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 transition-all duration-150 active:scale-[0.96] ${
+                    className={`relative flex flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 transition-all duration-150 active:scale-[0.96] ${
                       selected
                         ? 'border-[var(--t-accent)] bg-[var(--t-accent-soft)]'
                         : 'border-[var(--t-border)] bg-[var(--t-bg)] hover:border-[var(--t-border-strong)] hover:bg-[var(--t-surface-alt)]/60'
@@ -302,13 +278,11 @@ export function AvatarPickerModal({
                     )}
                     <span
                       aria-hidden="true"
-                      className="flex h-13 w-13 items-center justify-center overflow-hidden rounded-2xl shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08),0_2px_6px_rgba(15,23,42,0.1)]"
-                      style={{ backgroundColor: preset.bg }}
+                      className="flex h-14 w-14 items-center justify-center"
                     >
                       <AvatarImage
                         preset={preset}
                         name={preset.label}
-                        pad="p-[3px]"
                         text="text-[12px]"
                       />
                     </span>

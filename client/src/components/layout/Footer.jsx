@@ -15,7 +15,7 @@ export function Footer({
     <footer className="no-print border-t border-[var(--t-border)] pb-28 md:pb-6">
       <div className="mx-auto flex max-w-[1120px] flex-col items-start justify-between gap-3 px-4 py-6 text-[12px] text-[var(--t-text-muted)] sm:flex-row sm:items-center sm:px-6">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-semibold text-[var(--t-masthead)]">IPU Result</span>
+          <span className="font-semibold text-[var(--t-masthead)]">SemCheck</span>
           <span aria-hidden="true">·</span>
           <span>{editionName}</span>
           <span aria-hidden="true">·</span>
