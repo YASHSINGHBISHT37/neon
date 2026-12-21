@@ -72,16 +72,37 @@ export function clearFailedPasswordAttempts(username) {
   if (key) failedPasswordAttempts.delete(key);
 }
 
-export function extractJSessionId(headers, htmlBody) {
+export function withJSessionId(urlStr, jsessionId) {
+  if (!jsessionId) return urlStr;
+  try {
+    const parsed = new URL(urlStr, GGSIPU_ORIGIN);
+    if (parsed.origin !== GGSIPU_ORIGIN) return urlStr;
+    if (/;jsessionid=/i.test(parsed.pathname)) return parsed.toString();
+    parsed.pathname = `${parsed.pathname};jsessionid=${encodeURIComponent(jsessionId)}`;
+    return parsed.toString();
+  } catch {
+    return urlStr;
+  }
+}
+
+export function extractJSessionId(headers, htmlBody, locationHeader) {
   const setCookies =
     typeof headers.getSetCookie === "function"
       ? headers.getSetCookie()
       : headers.get("set-cookie")
         ? [headers.get("set-cookie")]
         : [];
+  let cookieSession = null;
   for (const cookie of setCookies) {
     const match = cookie.match(/JSESSIONID=([^;,\s]+)/i);
-    if (match?.[1]) return match[1];
+    if (match?.[1] && !/max-age=0/i.test(cookie)) {
+      cookieSession = match[1];
+    }
+  }
+  if (cookieSession) return cookieSession;
+  if (locationHeader) {
+    const locMatch = locationHeader.match(/;jsessionid=([A-Za-z0-9._-]+)/i);
+    if (locMatch?.[1]) return locMatch[1];
   }
   if (htmlBody) {
     const urlMatch = htmlBody.match(/jsessionid=([A-Za-z0-9._-]+)/i);
@@ -199,6 +220,13 @@ export function classifyGgsipuLoginError(portalSysError, html, location = "") {
     return {
       errorCode: "CAPTCHA_INVALID",
       portalMessage: portalSysError?.message || "Invalid captcha code.",
+    };
+  }
+
+  if (/\b(session\s*expired|login\s*again)\b/i.test(combined)) {
+    return {
+      errorCode: "SESSION_EXPIRED",
+      portalMessage: portalSysError?.message || "Session expired. Please refresh the captcha and try again.",
     };
   }
 
@@ -434,9 +462,12 @@ export function buildStudentRecordFromGgsipu(profile, subjects, fallbackEnrollme
 }
 
 export async function fetchGgsipuSearch(flag, euno, jsessionId) {
-  const url = `${GGSIPU_ORIGIN}/web/student/search?flag=${encodeURIComponent(
-    flag
-  )}&euno=${encodeURIComponent(euno)}`;
+  const url = withJSessionId(
+    `${GGSIPU_ORIGIN}/web/student/search?flag=${encodeURIComponent(
+      flag
+    )}&euno=${encodeURIComponent(euno)}`,
+    jsessionId
+  );
   try {
     const res = await fetch(url, {
       method: "GET",

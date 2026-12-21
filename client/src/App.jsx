@@ -5,21 +5,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
-import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
 import {
   buildRankedStudents,
   normalizeStudentCredits,
 } from '../../shared/ipuEngine';
 import {
   applyThemeToDocument,
+  applyThemeWithTransition,
   getThemeEdition,
 } from './lib/themes';
 import {
   cloudEntryToStudent,
   fetchCloudLeaderboardEntries,
+  readCachedLeaderboardEntries,
   startPresenceTracking,
-  subscribeToCloudLeaderboard,
   syncStudentToCloudLeaderboard,
   updateCloudLeaderboardAvatar,
 } from './lib/firebase';
@@ -30,8 +29,10 @@ import { ResultDashboardView } from './components/views/ResultDashboardView.jsx'
 import { StudyResourcesView } from './components/views/StudyResourcesView.jsx';
 import { LeaderboardView } from './components/views/LeaderboardView.jsx';
 import { CommandPalette } from './components/ui/CommandPalette.jsx';
+import { LegalModal } from './components/ui/LegalModal.jsx';
 import { ErrorBoundary } from './components/ui/ErrorBoundary.jsx';
 import { OfflineIndicator } from './components/ui/OfflineIndicator.jsx';
+import { PageTransition } from './components/ui/PageTransition.jsx';
 
 const STORAGE_STUDENTS_KEY = 'ipu_result_finder_students_v3';
 const STORAGE_BOOKMARKS_KEY = 'ipu_result_finder_bookmarks_v2';
@@ -76,9 +77,15 @@ export function App() {
   });
 
   const activeTheme = useMemo(() => getThemeEdition(themeId), [themeId]);
+  const themeMountedRef = useRef(false);
 
   useEffect(() => {
-    applyThemeToDocument(activeTheme);
+    if (!themeMountedRef.current) {
+      themeMountedRef.current = true;
+      applyThemeToDocument(activeTheme);
+    } else {
+      applyThemeWithTransition(activeTheme);
+    }
     localStorage.setItem(STORAGE_THEME_KEY, activeTheme.id);
   }, [activeTheme]);
 
@@ -116,8 +123,11 @@ export function App() {
     return Array.isArray(stored) && stored.length > 0 ? 'result' : 'login';
   });
 
-  const [cloudEntries, setCloudEntries] = useState([]);
+  const [cloudEntries, setCloudEntries] = useState(
+    () => readCachedLeaderboardEntries().entries
+  );
   const [cloudLoaded, setCloudLoaded] = useState(false);
+  const [cloudLoading, setCloudLoading] = useState(false);
   const syncedOnceRef = useRef(new Set());
   const [onlineCount, setOnlineCount] = useState(1);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -186,21 +196,24 @@ export function App() {
     localStorage.setItem(STORAGE_RECENT_KEY, JSON.stringify(recentEnrollments));
   }, [recentEnrollments]);
 
-  const refreshCloudLeaderboard = useCallback(async () => {
+  const refreshCloudLeaderboard = useCallback(async ({ force = false } = {}) => {
+    setCloudLoading(true);
     try {
-      const list = await fetchCloudLeaderboardEntries();
+      const list = await fetchCloudLeaderboardEntries({ force });
       setCloudEntries(list);
+      setCloudLoaded(true);
     } catch {
       // Offline or rules unavailable — continue gracefully with local records
+    } finally {
+      setCloudLoading(false);
     }
   }, []);
 
+  // Load leaderboard lazily only when the user opens the Leaderboard tab (uses 5-min cache)
   useEffect(() => {
-    const unsub = subscribeToCloudLeaderboard(setCloudEntries, (connected) => {
-      if (connected) setCloudLoaded(true);
-    });
-    return () => unsub();
-  }, []);
+    if (activeTab !== 'leaderboard') return;
+    void refreshCloudLeaderboard({ force: false });
+  }, [activeTab, refreshCloudLeaderboard]);
 
   // Automatically backfill locally saved students that aren't in the cloud leaderboard yet
   useEffect(() => {
@@ -298,13 +311,12 @@ export function App() {
       setActiveTab('result');
       try {
         syncedOnceRef.current.add(normalized.enrollmentNo);
-        const synced = await syncStudentToCloudLeaderboard(normalized);
-        if (synced) void refreshCloudLeaderboard();
+        await syncStudentToCloudLeaderboard(normalized);
       } catch (err) {
         console.warn('Leaderboard sync failed:', err);
       }
     },
-    [recordRecent, refreshCloudLeaderboard]
+    [recordRecent]
   );
 
   const handleToggleBookmark = useCallback((enrollmentNo) => {
@@ -347,13 +359,9 @@ export function App() {
           student.enrollmentNo === enrollmentNo ? updatedStudent : student
         )
       );
-      void syncStudentToCloudLeaderboard(updatedStudent)
-        .then((synced) => {
-          if (synced) void refreshCloudLeaderboard();
-        })
-        .catch(() => {});
+      void syncStudentToCloudLeaderboard(updatedStudent).catch(() => {});
     },
-    [students, refreshCloudLeaderboard]
+    [students]
   );
 
   const handleUpdateAvatar = useCallback(
@@ -383,19 +391,13 @@ export function App() {
       );
       void updateCloudLeaderboardAvatar(enrollmentNo, safeAvatarId)
         .then((updated) => {
-          if (updated) {
-            void refreshCloudLeaderboard();
-          } else {
-            return syncStudentToCloudLeaderboard(updatedStudent).then(
-              (synced) => {
-                if (synced) void refreshCloudLeaderboard();
-              }
-            );
+          if (!updated) {
+            return syncStudentToCloudLeaderboard(updatedStudent);
           }
         })
         .catch(() => {});
     },
-    [students, refreshCloudLeaderboard]
+    [students]
   );
 
   const handleLogout = useCallback(() => {
@@ -436,51 +438,54 @@ export function App() {
         />
 
         <main className="flex-1 pt-[62px] md:pt-[84px]">
-          {activeTab === 'login' && (
-            <LoginView
-              onLiveStudentFetched={handleStudentFetched}
-              onOpenLegal={setLegalModal}
-              rankedStudents={rankedStudents}
-              onSelectStudent={handleSelectStudent}
-            />
-          )}
+          <PageTransition pageKey={activeTab}>
+            {activeTab === 'login' && (
+              <LoginView
+                onLiveStudentFetched={handleStudentFetched}
+                onOpenLegal={setLegalModal}
+                rankedStudents={rankedStudents}
+                onSelectStudent={handleSelectStudent}
+              />
+            )}
 
-          {activeTab === 'result' && (
-            <ResultDashboardView
-              rankedStudents={rankedStudents}
-              selectedEnrollment={selectedEnrollment}
-              onSelectStudent={handleSelectStudent}
-              bookmarkedEnrollments={bookmarks}
-              onToggleBookmark={handleToggleBookmark}
-              recentEnrollments={recentEnrollments}
-              onImportStudent={handleStudentFetched}
-              onOpenLogin={() => setActiveTab('login')}
-              onLogout={handleLogout}
-              onUpdateSubjectCredits={handleUpdateSubjectCredits}
-              onOpenResourceForSubject={handleOpenResource}
-              activeTheme={activeTheme}
-            />
-          )}
+            {activeTab === 'result' && (
+              <ResultDashboardView
+                rankedStudents={rankedStudents}
+                selectedEnrollment={selectedEnrollment}
+                onSelectStudent={handleSelectStudent}
+                bookmarkedEnrollments={bookmarks}
+                onToggleBookmark={handleToggleBookmark}
+                recentEnrollments={recentEnrollments}
+                onImportStudent={handleStudentFetched}
+                onOpenLogin={() => setActiveTab('login')}
+                onLogout={handleLogout}
+                onUpdateSubjectCredits={handleUpdateSubjectCredits}
+                onOpenResourceForSubject={handleOpenResource}
+                activeTheme={activeTheme}
+              />
+            )}
 
-          {activeTab === 'resources' && (
-            <StudyResourcesView
-              currentStudent={currentStudent}
-              deepLinkTarget={resourceDeepLink}
-              onClearDeepLink={() => setResourceDeepLink(null)}
-            />
-          )}
+            {activeTab === 'resources' && (
+              <StudyResourcesView
+                currentStudent={currentStudent}
+                deepLinkTarget={resourceDeepLink}
+                onClearDeepLink={() => setResourceDeepLink(null)}
+              />
+            )}
 
-          {activeTab === 'leaderboard' && (
-            <LeaderboardView
-              rankedStudents={rankedStudents}
-              cloudEntries={cloudEntries}
-              currentUserEnrollment={selectedEnrollment}
-              onInspectStudent={handleSelectStudent}
-              onUpdateAvatar={handleUpdateAvatar}
-              onOpenLogin={() => setActiveTab('login')}
-              activeTheme={activeTheme}
-            />
-          )}
+            {activeTab === 'leaderboard' && (
+              <LeaderboardView
+                rankedStudents={rankedStudents}
+                cloudEntries={cloudEntries}
+                currentUserEnrollment={selectedEnrollment}
+                onInspectStudent={handleSelectStudent}
+                onUpdateAvatar={handleUpdateAvatar}
+                onOpenLogin={() => setActiveTab('login')}
+                activeTheme={activeTheme}
+                isLoading={cloudLoading}
+              />
+            )}
+          </PageTransition>
         </main>
 
         <Footer
@@ -505,106 +510,11 @@ export function App() {
           onOpenResource={handleOpenResource}
         />
 
-        <AnimatePresence>
-          {legalModal && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={
-                legalModal === 'terms' ? 'Terms of Service' : 'Privacy Policy'
-              }
-              onClick={() => setLegalModal(null)}
-              className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 backdrop-blur-md sm:items-center sm:p-4"
-            >
-              <motion.div
-                initial={{ opacity: 0, y: 24, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 16, scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                onClick={(e) => e.stopPropagation()}
-                data-lenis-prevent
-                className="ios-liquid-glass w-full max-w-lg rounded-[28px] p-6"
-              >
-                <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--t-border-strong)] sm:hidden" />
-
-                <div className="flex items-start justify-between gap-4 border-b border-[var(--t-border)] pb-4">
-                  <div>
-                    <h2 className="font-display text-[19px] font-bold text-[var(--t-masthead)]">
-                      {legalModal === 'terms'
-                        ? 'Terms of Service'
-                        : 'Privacy Policy'}
-                    </h2>
-                    <p className="mt-0.5 text-[12px] text-[var(--t-text-muted)]">
-                      SemCheck · Independent Student Utility
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLegalModal(null)}
-                    aria-label="Close dialog"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--t-surface-alt)] text-[var(--t-text-secondary)] transition-colors hover:bg-[var(--t-surface-hover)] hover:text-[var(--t-masthead)]"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="mt-4 space-y-3 text-[14px] leading-relaxed text-[var(--t-text-secondary)]">
-                  {legalModal === 'terms' ? (
-                    <>
-                      <p>
-                        SemCheck is an independent academic analytics
-                        tool for GGSIPU students and is not officially
-                        affiliated with Guru Gobind Singh Indraprastha
-                        University.
-                      </p>
-                      <p>
-                        All marks, credits, SGPA, and CGPA values are derived
-                        from your official university result sheet or live
-                        portal session. Always verify official transcripts with
-                        your college examination cell.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        Your portal password is SHA-256 hashed locally inside
-                        your browser before forwarding a single session request
-                        to{' '}
-                        <span className="font-mono text-[12px] text-[var(--t-text)]">
-                          examweb.ggsipu.ac.in
-                        </span>
-                        . Passwords are never stored or logged.
-                      </p>
-                      <p>
-                        When you fetch a result via the portal, your academic
-                        details (name, enrollment number, institute, programme,
-                        semester marks, SGPA, and
-                        CGPA) are synced automatically to the shared cohort
-                        leaderboard so peers can view rankings and compare
-                        progress. Passwords and personal credentials are never
-                        stored or shared.
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                <div className="mt-6 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setLegalModal(null)}
-                    className="pro-btn-primary h-10 px-6 text-[13px] font-semibold"
-                  >
-                    Done
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <LegalModal
+          mode={legalModal}
+          onChangeMode={setLegalModal}
+          onClose={() => setLegalModal(null)}
+        />
       </div>
     </ErrorBoundary>
   );

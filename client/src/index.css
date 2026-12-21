@@ -5,6 +5,20 @@
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Segoe UI", sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Plus Jakarta Sans", "Segoe UI", sans-serif;
   --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  --font-dot: "Pixelify Sans", ui-monospace, monospace;
+}
+
+.font-dot {
+  font-family: var(--font-dot);
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 :root {
@@ -107,6 +121,138 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Smooth full-page theme transitions */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-ui);
+}
+
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition:
+    background-color 260ms var(--ease-ui),
+    color 220ms var(--ease-ui),
+    border-color 240ms var(--ease-ui),
+    box-shadow 260ms var(--ease-ui),
+    fill 220ms var(--ease-ui),
+    stroke 220ms var(--ease-ui) !important;
+}
+
+/* Theme-aware shimmer skeleton for async loading states */
+@keyframes semcheck-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--t-surface-alt) 25%,
+    var(--t-surface-hover) 50%,
+    var(--t-surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: semcheck-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Choreographed page entrance: bending images, un-skewing titles, staggered cards */
+@keyframes choreo-heading {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(22px) rotateX(16deg) skewY(1.2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes choreo-text {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes choreo-card {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translateY(28px) rotateX(8deg) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes choreo-media-bend {
+  from {
+    opacity: 0.2;
+    transform: perspective(850px) translateY(20px) scale(1.1) rotateX(14deg) rotateZ(-2deg);
+    filter: saturate(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.page-choreo h1 {
+  transform-origin: center bottom;
+  animation: choreo-heading 520ms var(--ease-ui) 90ms backwards;
+}
+
+.page-choreo h2 {
+  transform-origin: left bottom;
+  animation: choreo-heading 480ms var(--ease-ui) 150ms backwards;
+}
+
+.page-choreo p {
+  animation: choreo-text 460ms var(--ease-ui) 160ms backwards;
+}
+
+.page-choreo .pro-card {
+  transform-origin: center bottom;
+  animation: choreo-card 560ms var(--ease-ui) 120ms backwards;
+}
+
+.page-choreo .pro-card:nth-of-type(2) {
+  animation-delay: 175ms;
+}
+
+.page-choreo .pro-card:nth-of-type(3) {
+  animation-delay: 230ms;
+}
+
+.page-choreo .pro-card:nth-of-type(4) {
+  animation-delay: 285ms;
+}
+
+.page-choreo section:nth-of-type(2) .pro-card {
+  animation-delay: 190ms;
+}
+
+.page-choreo section:nth-of-type(3) .pro-card {
+  animation-delay: 250ms;
+}
+
+.page-choreo img {
+  transform-origin: center center;
+  animation: choreo-media-bend 620ms var(--ease-ui) 180ms backwards;
 }
 
 /* Pure, calm Apple canvas (zero gradient fog) */

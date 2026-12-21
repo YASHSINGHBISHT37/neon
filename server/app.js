@@ -24,6 +24,7 @@ import {
   readCookieValue,
   recordFailedPasswordAttempt,
   resolveSameOriginUrl,
+  withJSessionId,
 } from "./ggsipuClient.js";
 
 export function createApiApp() {
@@ -49,7 +50,10 @@ export function createApiApp() {
       const loginHtml = await loginPageRes.text();
       let jsessionId = extractJSessionId(loginPageRes.headers, loginHtml);
 
-      const captchaRes = await fetch(`${GGSIPU_ORIGIN}/web/captcha?${Date.now()}`, {
+      const captchaUrl = jsessionId
+        ? `${GGSIPU_ORIGIN}/web/captcha;jsessionid=${encodeURIComponent(jsessionId)}?${Date.now()}`
+        : `${GGSIPU_ORIGIN}/web/captcha?${Date.now()}`;
+      const captchaRes = await fetch(captchaUrl, {
         method: "GET",
         headers: {
           "User-Agent": BROWSER_UA,
@@ -176,12 +180,14 @@ export function createApiApp() {
       formParams.set("passwd", hashedPassword);
       formParams.set("captcha", captcha);
 
-      const loginRes = await fetch(`${GGSIPU_ORIGIN}/web/login`, {
+      const loginUrl = withJSessionId(`${GGSIPU_ORIGIN}/web/login`, activeJSession);
+      const loginRes = await fetch(loginUrl, {
         method: "POST",
         redirect: "manual",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           "User-Agent": BROWSER_UA,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           Origin: GGSIPU_ORIGIN,
           Referer: `${GGSIPU_ORIGIN}/web/login.jsp`,
           Cookie: `JSESSIONID=${activeJSession}`,
@@ -190,15 +196,26 @@ export function createApiApp() {
         signal: AbortSignal.timeout(12000),
       });
 
-      const rotatedCookie = extractJSessionId(loginRes.headers);
+      const location = loginRes.headers.get("location") || "";
+      const loginBody = await loginRes.text();
+      const rotatedCookie = extractJSessionId(loginRes.headers, loginBody, location);
       if (rotatedCookie) {
         activeJSession = rotatedCookie;
       }
 
-      const location = loginRes.headers.get("location") || "";
-      const loginBody = await loginRes.text();
-      const portalSysError = extractPortalSystemMessage(loginBody);
       const lowerBody = loginBody.toLowerCase();
+      if (
+        loginRes.status >= 400 ||
+        lowerBody.includes("whitelabel error page")
+      ) {
+        res.status(502).json({
+          errorCode: "PORTAL_REJECTED",
+          error: `GGSIPU portal rejected the login request (HTTP ${loginRes.status}). Please refresh the captcha and try again.`,
+        });
+        return;
+      }
+
+      const portalSysError = extractPortalSystemMessage(loginBody);
       const lowerLoc = location.toLowerCase();
       const loginFailed =
         Boolean(portalSysError?.isError) ||
@@ -213,6 +230,14 @@ export function createApiApp() {
           res.status(401).json({
             errorCode: "CAPTCHA_INVALID",
             error: "Wrong captcha code. Please enter the new captcha shown below.",
+          });
+          return;
+        }
+
+        if (classified.errorCode === "SESSION_EXPIRED") {
+          res.status(401).json({
+            errorCode: "SESSION_EXPIRED",
+            error: "Captcha session expired on the GGSIPU portal. Please enter the new captcha and try again.",
           });
           return;
         }
@@ -253,9 +278,11 @@ export function createApiApp() {
       clearFailedPasswordAttempts(username);
 
       let homeHtml = loginBody;
-      const targetHomeUrl =
+      const targetHomeUrl = withJSessionId(
         resolveSameOriginUrl(location || "/web/student/studenthome") ??
-        `${GGSIPU_ORIGIN}/web/student/studenthome`;
+          `${GGSIPU_ORIGIN}/web/student/studenthome`,
+        activeJSession
+      );
 
       if (location || !lowerBody.includes("searchform")) {
         const homeRes = await fetch(targetHomeUrl, {
@@ -268,9 +295,9 @@ export function createApiApp() {
           },
           signal: AbortSignal.timeout(10000),
         });
-        const homeCookie = extractJSessionId(homeRes.headers);
-        if (homeCookie) activeJSession = homeCookie;
         homeHtml = await homeRes.text();
+        const homeCookie = extractJSessionId(homeRes.headers, homeHtml);
+        if (homeCookie) activeJSession = homeCookie;
         const homeError = extractPortalSystemMessage(homeHtml);
         if (homeError?.isError) {
           res.status(401).json({
@@ -335,7 +362,7 @@ export function createApiApp() {
         }
       }
 
-      fetch(`${GGSIPU_ORIGIN}/web/logout`, {
+      fetch(withJSessionId(`${GGSIPU_ORIGIN}/web/logout`, activeJSession), {
         method: "GET",
         headers: { Cookie: `JSESSIONID=${activeJSession}` },
         signal: AbortSignal.timeout(4000),

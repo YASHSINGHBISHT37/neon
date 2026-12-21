@@ -300,4 +300,42 @@ function applyThemeToDocument(edition) {
   }
 }
 
-export { THEME_EDITIONS, applyThemeToDocument, getThemeEdition };
+let themeTransitionTimer = null;
+
+function applyThemeWithTransition(edition) {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+
+  const prefersReducedMotion = window.matchMedia?.(
+    "(prefers-reduced-motion: reduce)"
+  )?.matches;
+
+  if (prefersReducedMotion) {
+    applyThemeToDocument(edition);
+    return;
+  }
+
+  if (typeof document.startViewTransition === "function") {
+    document.startViewTransition(() => {
+      applyThemeToDocument(edition);
+    });
+    return;
+  }
+
+  const root = document.documentElement;
+  root.classList.add("theme-transitioning");
+  applyThemeToDocument(edition);
+  if (themeTransitionTimer) window.clearTimeout(themeTransitionTimer);
+  themeTransitionTimer = window.setTimeout(() => {
+    root.classList.remove("theme-transitioning");
+    themeTransitionTimer = null;
+  }, 300);
+}
+
+export {
+  THEME_EDITIONS,
+  applyThemeToDocument,
+  applyThemeWithTransition,
+  getThemeEdition,
+};

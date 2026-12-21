@@ -8,14 +8,13 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   initializeFirestore,
   limit,
-  onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -68,7 +67,9 @@ async function testConnection() {
     }
   }
 }
-void testConnection();
+if (typeof import.meta !== "undefined" && import.meta.env?.DEV) {
+  void testConnection();
+}
 
 function deterministicAvatarIndex(enrollmentNo, name) {
   return deterministicAvatarId(enrollmentNo, name);
@@ -176,7 +177,70 @@ function cloudEntryToStudent(entry) {
   };
 }
 
-async function fetchCloudLeaderboardEntries() {
+const LEADERBOARD_CACHE_KEY = "semcheck_leaderboard_cache_v1";
+const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+let memoryLeaderboardCache = null;
+
+function readCachedLeaderboardEntries() {
+  const now = Date.now();
+  if (memoryLeaderboardCache && Array.isArray(memoryLeaderboardCache.entries)) {
+    return {
+      entries: memoryLeaderboardCache.entries,
+      fetchedAt: memoryLeaderboardCache.fetchedAt,
+      isFresh: now - memoryLeaderboardCache.fetchedAt < LEADERBOARD_CACHE_TTL_MS
+    };
+  }
+  if (typeof window === "undefined") {
+    return { entries: [], fetchedAt: 0, isFresh: false };
+  }
+  try {
+    const raw = window.localStorage.getItem(LEADERBOARD_CACHE_KEY);
+    if (!raw) return { entries: [], fetchedAt: 0, isFresh: false };
+    const parsed = JSON.parse(raw);
+    const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
+    const fetchedAt = Number(parsed?.fetchedAt) || 0;
+    memoryLeaderboardCache = { entries, fetchedAt };
+    return {
+      entries,
+      fetchedAt,
+      isFresh: fetchedAt > 0 && now - fetchedAt < LEADERBOARD_CACHE_TTL_MS
+    };
+  } catch {
+    return { entries: [], fetchedAt: 0, isFresh: false };
+  }
+}
+
+function writeCachedLeaderboardEntries(entries, fetchedAt = Date.now()) {
+  const safeEntries = Array.isArray(entries) ? entries : [];
+  memoryLeaderboardCache = { entries: safeEntries, fetchedAt };
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LEADERBOARD_CACHE_KEY,
+      JSON.stringify({ entries: safeEntries, fetchedAt })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function updateCachedLeaderboardAvatar(enrollmentNo, avatarId) {
+  const cached = readCachedLeaderboardEntries();
+  if (cached.entries.length === 0) return;
+  const next = cached.entries.map((entry) =>
+    entry?.enrollmentNo === enrollmentNo
+      ? { ...entry, avatarId, avatarCustom: true }
+      : entry
+  );
+  writeCachedLeaderboardEntries(next, cached.fetchedAt);
+}
+
+async function fetchCloudLeaderboardEntries({ force = false } = {}) {
+  const cached = readCachedLeaderboardEntries();
+  if (!force && cached.isFresh) {
+    return cached.entries;
+  }
+
   const path = "leaderboard_entries";
   try {
     const q = query(
@@ -185,37 +249,15 @@ async function fetchCloudLeaderboardEntries() {
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data());
+    const entries = snap.docs.map((d) => d.data());
+    writeCachedLeaderboardEntries(entries);
+    return entries;
   } catch (error) {
+    if (cached.entries.length > 0) {
+      return cached.entries;
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
-}
-
-function subscribeToCloudLeaderboard(onEntriesChange, onReady) {
-  const path = "leaderboard_entries";
-  const q = query(
-    collection(db, path),
-    where("isPublic", "==", true),
-    limit(100)
-  );
-  let readyFired = false;
-  return onSnapshot(
-    q,
-    (snap) => {
-      onEntriesChange(snap.docs.map((d) => d.data()));
-      if (!readyFired) {
-        readyFired = true;
-        if (typeof onReady === "function") onReady(true);
-      }
-    },
-    (error) => {
-      console.warn("Leaderboard live sync unavailable:", error?.message || error);
-      if (!readyFired) {
-        readyFired = true;
-        if (typeof onReady === "function") onReady(false);
-      }
-    }
-  );
 }
 
 async function syncStudentToCloudLeaderboard(student) {
@@ -332,25 +374,27 @@ async function updateCloudLeaderboardAvatar(enrollmentNo, avatarId) {
   const path = `leaderboard_entries/${cleanEnrollment}`;
   const docRef = doc(db, "leaderboard_entries", cleanEnrollment);
   try {
-    const existingSnap = await getDoc(docRef);
-    if (!existingSnap.exists()) {
-      return false;
-    }
     await updateDoc(docRef, {
       avatarId: safeAvatarId,
       avatarCustom: true,
       updatedAt: serverTimestamp()
     });
+    updateCachedLeaderboardAvatar(cleanEnrollment, safeAvatarId);
     return true;
   } catch (error) {
+    if (
+      error?.code === "not-found" ||
+      String(error?.message || "").includes("No document to update")
+    ) {
+      return false;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 const PRESENCE_SESSION_KEY = "ipu_presence_session_v1";
-const PRESENCE_HEARTBEAT_MS = 55000;
-const PRESENCE_ACTIVE_WINDOW_MS = 130000;
-const PRESENCE_RECOMPUTE_MS = 15000;
+const PRESENCE_HEARTBEAT_MS = 180000;
+const PRESENCE_ACTIVE_WINDOW_MS = 240000;
 
 function getOrCreatePresenceSessionId() {
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -399,41 +443,11 @@ function startPresenceTracking(onCountChange) {
   const sessionId = getOrCreatePresenceSessionId();
   const presenceRef = doc(db, "active_presence", sessionId);
   let disposed = false;
-  let clockOffsetMs = 0;
-  let latestDocs = [];
-
-  const recomputeActiveCount = () => {
-    if (disposed) return;
-    const estimatedServerNow = Date.now() + clockOffsetMs;
-    let activeCount = 0;
-    let selfFound = false;
-
-    for (const d of latestDocs) {
-      if (d.id === sessionId) {
-        selfFound = true;
-        activeCount += 1;
-        continue;
-      }
-      const data = d.data();
-      const ts = data?.lastSeen;
-      if (!ts || typeof ts.toMillis !== "function") {
-        activeCount += 1;
-        continue;
-      }
-      const ageMs = estimatedServerNow - ts.toMillis();
-      if (ageMs <= PRESENCE_ACTIVE_WINDOW_MS) {
-        activeCount += 1;
-      }
-    }
-
-    if (!selfFound) {
-      activeCount = Math.max(1, activeCount + 1);
-    }
-    onCountChange(Math.max(1, activeCount));
-  };
+  let lastPingAt = Date.now();
 
   const sendHeartbeat = () => {
     if (disposed) return;
+    lastPingAt = Date.now();
     void setDoc(presenceRef, {
       sessionId,
       active: true,
@@ -443,55 +457,44 @@ function startPresenceTracking(onCountChange) {
     });
   };
 
+  const refreshActiveCount = async () => {
+    if (disposed) return;
+    try {
+      const cutoffMs = Date.now() - PRESENCE_ACTIVE_WINDOW_MS;
+      const presenceQuery = query(
+        collection(db, "active_presence"),
+        where("lastSeen", ">=", Timestamp.fromMillis(cutoffMs))
+      );
+      const countSnap = await getCountFromServer(presenceQuery);
+      if (!disposed) {
+        onCountChange(Math.max(1, countSnap.data().count || 1));
+      }
+    } catch {
+      if (!disposed) onCountChange(1);
+    }
+  };
+
   const removePresence = () => {
     void deleteDoc(presenceRef).catch(() => {});
   };
 
   sendHeartbeat();
-
-  const queryCutoffMs = Math.max(
-    Date.now() - 24 * 60 * 60 * 1000,
-    Date.UTC(2024, 0, 1)
-  );
-  const presenceQuery = query(
-    collection(db, "active_presence"),
-    where("lastSeen", ">=", Timestamp.fromMillis(queryCutoffMs)),
-    orderBy("lastSeen", "desc"),
-    limit(150)
-  );
-
-  const unsubscribe = onSnapshot(
-    presenceQuery,
-    (snap) => {
-      latestDocs = snap.docs;
-      for (const d of latestDocs) {
-        if (d.id === sessionId && !d.metadata.hasPendingWrites) {
-          const ts = d.data()?.lastSeen;
-          if (ts && typeof ts.toMillis === "function") {
-            clockOffsetMs = ts.toMillis() - Date.now();
-          }
-          break;
-        }
-      }
-      recomputeActiveCount();
-    },
-    () => {
-      if (!disposed) onCountChange(1);
-    }
-  );
+  void refreshActiveCount();
 
   const heartbeatTimer = window.setInterval(() => {
     if (document.visibilityState === "visible") {
       sendHeartbeat();
+      void refreshActiveCount();
     }
   }, PRESENCE_HEARTBEAT_MS);
 
-  const recomputeTimer = window.setInterval(recomputeActiveCount, PRESENCE_RECOMPUTE_MS);
-
   const handleVisibilityChange = () => {
-    if (document.visibilityState === "visible") {
+    if (
+      document.visibilityState === "visible" &&
+      Date.now() - lastPingAt >= 60000
+    ) {
       sendHeartbeat();
-      recomputeActiveCount();
+      void refreshActiveCount();
     }
   };
 
@@ -505,10 +508,8 @@ function startPresenceTracking(onCountChange) {
   return () => {
     disposed = true;
     window.clearInterval(heartbeatTimer);
-    window.clearInterval(recomputeTimer);
     document.removeEventListener("visibilitychange", handleVisibilityChange);
     window.removeEventListener("pagehide", handlePageHide);
-    unsubscribe();
     removePresence();
   };
 }
@@ -520,8 +521,9 @@ export {
   deterministicAvatarIndex,
   fetchCloudLeaderboardEntries,
   handleFirestoreError,
+  readCachedLeaderboardEntries,
   startPresenceTracking,
-  subscribeToCloudLeaderboard,
   syncStudentToCloudLeaderboard,
-  updateCloudLeaderboardAvatar
+  updateCloudLeaderboardAvatar,
+  writeCachedLeaderboardEntries
 };

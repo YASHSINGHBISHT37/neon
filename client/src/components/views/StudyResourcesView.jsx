@@ -7,13 +7,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   ChevronDown,
   FileQuestion,
   FlaskConical,
   Search,
   Wrench,
+  X,
 } from 'lucide-react';
 import { STUDY_PROGRAMS } from '../../data/studyResources';
 
@@ -25,41 +25,7 @@ const RESOURCE_TABS = [
   { id: 'practicals', label: 'Practicals' },
 ];
 
-function findProgramForStudent(student) {
-  if (!student) return null;
-  const rawShort = (student.programmeShort || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const rawName = (student.programmeName || '').toLowerCase();
-  const exact = STUDY_PROGRAMS.find(
-    (p) => p.code.toUpperCase().replace(/[^A-Z0-9]/g, '') === rawShort
-  );
-  if (exact) return exact;
-
-  if (rawShort.startsWith('BTECH')) {
-    return (
-      STUDY_PROGRAMS.find((p) => p.id === 'btech-cse') || null
-    );
-  }
-  if (rawShort.startsWith('MTECH')) {
-    return STUDY_PROGRAMS.find((p) => p.id === 'mtech-cse') || null;
-  }
-  if (rawShort.startsWith('LLM')) {
-    return STUDY_PROGRAMS.find((p) => p.id === 'llm-corp') || null;
-  }
-  return (
-    STUDY_PROGRAMS.find(
-      (p) =>
-        rawShort &&
-        rawShort.includes(p.code.toUpperCase().replace(/[^A-Z0-9]/g, ''))
-    ) ||
-    STUDY_PROGRAMS.find(
-      (p) => rawName && p.fullName.toLowerCase().includes(rawName)
-    ) ||
-    null
-  );
-}
-
 export function StudyResourcesView({
-  currentStudent = null,
   deepLinkTarget = null,
   onClearDeepLink = null,
 }) {
@@ -136,28 +102,24 @@ export function StudyResourcesView({
     if (onClearDeepLink) onClearDeepLink();
   }, [deepLinkTarget, onClearDeepLink]);
 
-  const studentContext = useMemo(() => {
-    const program = findProgramForStudent(currentStudent);
-    if (!program || !currentStudent) return null;
-    const declaredSems = currentStudent.semesters.map((s) => s.semester);
-    const highestSem = declaredSems.length ? Math.max(...declaredSems) : 1;
-    const nextSem = Math.min(program.durationSemesters, highestSem + 1);
-    const targetSem = program.subjects.some((s) => s.semester === nextSem)
-      ? nextSem
-      : highestSem;
-    const subjects = program.subjects
-      .filter((s) => s.semester === targetSem)
-      .slice(0, 4);
-    return { program, targetSem, highestSem, subjects };
-  }, [currentStudent]);
+  const STREAMS = [
+    'All Streams',
+    'Engineering',
+    'Computing',
+    'Management',
+    'Law',
+    'Arts & Media',
+    'Medical & Sciences',
+    'Design & Education',
+  ];
 
-  const programCategories = useMemo(() => {
+  const streamCounts = useMemo(() => {
     const counts = new Map();
     for (const p of STUDY_PROGRAMS) {
       const cat = p.category || 'Other';
       counts.set(cat, (counts.get(cat) || 0) + 1);
     }
-    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+    return counts;
   }, []);
 
   const filteredPrograms = useMemo(() => {
@@ -233,7 +195,7 @@ export function StudyResourcesView({
   };
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6">
       <AnimatePresence mode="wait">
         {!selectedProgram ? (
           <motion.div
@@ -242,151 +204,120 @@ export function StudyResourcesView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
-            className="space-y-6"
           >
-            {/* iOS Large Title Header */}
-            <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
-                  Study Resources
-                </h1>
-                <p className="mt-1 max-w-xl text-[14px] text-[var(--t-text-secondary)]">
-                  Browse unit-wise syllabi, lab manuals, revision notes, and previous year questions across programmes.
-                </p>
+            {/* Heading */}
+            <div>
+              <h1 className="font-display text-5xl font-bold tracking-tighter leading-[0.95] text-[var(--t-masthead)] sm:text-6xl md:text-8xl lg:text-9xl">
+                Study Resources
+              </h1>
+              <p className="relative z-2 mt-2 text-xs leading-4 tracking-tight text-[var(--t-text-muted)] md:mt-3 md:text-sm">
+                from Guru Gobind Singh Indraprastha University
+              </p>
+            </div>
+
+            {/* Search & Program Counter Toolbar */}
+            <div className="mt-6 flex items-center justify-end gap-2 md:gap-4">
+              <div className="flex h-10 w-full items-center rounded-full border border-[var(--t-border)] bg-[var(--t-surface)] px-3 transition-colors focus-within:border-[var(--t-accent)] md:w-sm">
+                <Search
+                  className="mr-2 h-4 w-4 shrink-0 text-[var(--t-masthead)]"
+                  aria-hidden="true"
+                />
+                <input
+                  className="w-full bg-transparent text-sm text-[var(--t-masthead)] capitalize outline-0 placeholder:normal-case placeholder:text-[var(--t-text-muted)]"
+                  type="text"
+                  value={programQuery}
+                  onChange={(e) => setProgramQuery(e.target.value)}
+                  placeholder="Search Subjects..."
+                  aria-label="Search programmes or subjects"
+                />
+                {programQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setProgramQuery('')}
+                    aria-label="Clear search"
+                    className="ml-1 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--t-text-muted)] transition-colors hover:text-[var(--t-masthead)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative w-full sm:w-[290px]">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--t-text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={programQuery}
-                    onChange={(e) => setProgramQuery(e.target.value)}
-                    placeholder="Search 75 programmes or subjects…"
-                    aria-label="Search programmes or subjects"
-                    className="pro-input h-10 w-full pr-3 pl-9 text-[13px] placeholder-[var(--t-text-muted)]"
-                  />
-                </div>
-                <span className="font-mono text-[12px] text-[var(--t-text-muted)] tabular-nums">
-                  {filteredPrograms.length} programmes
+              <div className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--t-border)] bg-[var(--t-surface)] px-4">
+                <span className="font-dot text-xs tracking-wide whitespace-nowrap uppercase text-[var(--t-text-secondary)] md:text-sm">
+                  Program
+                </span>
+                <span className="font-dot text-xs font-bold whitespace-nowrap uppercase text-[var(--t-masthead)] tabular-nums md:text-sm">
+                  {filteredPrograms.length}
                 </span>
               </div>
-            </section>
+            </div>
 
-            {/* Stream Category Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('ALL')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.96] ${
-                  selectedCategory === 'ALL'
-                    ? 'bg-[var(--t-masthead)] text-[var(--t-bg)]'
-                    : 'bg-[var(--t-surface)] text-[var(--t-text-secondary)] border border-[var(--t-border)] hover:text-[var(--t-masthead)]'
-                }`}
-              >
-                <span>All Streams</span>
-                <span className="font-mono text-[10.5px] opacity-75 tabular-nums">
-                  {STUDY_PROGRAMS.length}
-                </span>
-              </button>
-              {programCategories.map((cat) => {
-                const active = selectedCategory === cat.name;
+            {/* Horizontal Stream Pills */}
+            <div className="scrollbar-none mt-8 flex w-full max-w-full gap-2 overflow-x-auto pb-1 md:mt-10 md:gap-4">
+              {STREAMS.map((stream) => {
+                const value = stream === 'All Streams' ? 'ALL' : stream;
+                const active = selectedCategory === value;
+                const count =
+                  stream === 'All Streams'
+                    ? STUDY_PROGRAMS.length
+                    : streamCounts.get(stream) || 0;
                 return (
                   <button
-                    key={cat.name}
+                    key={stream}
                     type="button"
-                    onClick={() => setSelectedCategory(cat.name)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.96] ${
+                    onClick={() => setSelectedCategory(value)}
+                    className={`flex shrink-0 cursor-pointer items-start gap-1.5 rounded-full border px-2.5 py-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] md:px-3.5 ${
                       active
-                        ? 'bg-[var(--t-accent)] text-[var(--t-accent-text)]'
-                        : 'bg-[var(--t-surface)] text-[var(--t-text-secondary)] border border-[var(--t-border)] hover:text-[var(--t-masthead)]'
+                        ? 'border-[var(--t-masthead)] bg-[var(--t-masthead)] text-[var(--t-bg)]'
+                        : 'border-[var(--t-border)] bg-[var(--t-surface)] text-[var(--t-masthead)] hover:border-[var(--t-border-strong)]'
                     }`}
                   >
-                    <span>{cat.name}</span>
-                    <span className="font-mono text-[10.5px] opacity-75 tabular-nums">
-                      {cat.count}
+                    <span className="text-xs md:text-sm">{stream}</span>
+                    <span
+                      className={`text-[10px] tabular-nums ${
+                        active ? 'opacity-75' : 'text-[var(--t-text-muted)]'
+                      }`}
+                    >
+                      {count}
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Context-Aware Recommended Strip */}
-            {studentContext && !programQuery && (
-              <section className="pro-card p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[12px] font-medium text-[var(--t-accent)]">
-                      Recommended for your programme · {studentContext.program.code}
-                    </p>
-                    <h2 className="mt-0.5 font-display text-[18px] font-bold text-[var(--t-masthead)]">
-                      {studentContext.targetSem > studentContext.highestSem
-                        ? `Up Next: Semester ${studentContext.targetSem}`
-                        : `Semester ${studentContext.targetSem} Syllabus & PYQs`}
-                    </h2>
-                  </div>
+            {/* 5-Column Auto-Fill Pixel Programme Grid */}
+            {filteredPrograms.length === 0 ? (
+              <div className="mt-10 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-6 py-14 text-center">
+                <p className="font-dot text-xl font-bold text-[var(--t-masthead)]">
+                  No matches found
+                </p>
+                <p className="mt-1 text-xs text-[var(--t-text-muted)] md:text-sm">
+                  Try another subject name, paper code, or switch back to All Streams.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(160px,calc((100%-40px)/5))),1fr))] gap-2.5">
+                {filteredPrograms.map((program) => (
                   <button
+                    key={program.id}
                     type="button"
-                    onClick={() =>
-                      handleOpenProgram(studentContext.program, studentContext.targetSem)
-                    }
-                    className="pro-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px] font-semibold whitespace-nowrap"
+                    onClick={() => handleOpenProgram(program)}
+                    className="group relative flex h-30 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[var(--t-border)] bg-[var(--t-surface)] p-4 pb-3 text-left backdrop-blur-lg transition-colors duration-200 hover:border-[var(--t-border-strong)]"
                   >
-                    <span>Open {studentContext.program.code}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {studentContext.subjects.length > 0 && (
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {studentContext.subjects.map((sub) => (
-                      <button
-                        key={`${sub.code}-${sub.name}`}
-                        type="button"
-                        onClick={() =>
-                          handleOpenProgram(studentContext.program, sub.semester, sub)
-                        }
-                        className="group flex flex-col justify-between rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] p-4 text-left transition-colors duration-150 hover:border-[var(--t-accent)]"
-                      >
-                        <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
-                          Sem {sub.semester} · {sub.code} · {sub.credits} cr
-                        </span>
-                        <span className="mt-2 line-clamp-2 text-[13px] font-semibold text-[var(--t-masthead)] group-hover:text-[var(--t-accent)]">
-                          {sub.name}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Programme Grid */}
-            <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {filteredPrograms.map((program) => (
-                <button
-                  key={program.id}
-                  type="button"
-                  onClick={() => handleOpenProgram(program)}
-                  className="pro-card group flex min-h-[118px] flex-col justify-between p-5 text-left transition-colors duration-150 hover:border-[var(--t-accent)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[16px] font-bold tracking-tight text-[var(--t-masthead)] transition-colors group-hover:text-[var(--t-accent)]">
+                    <span className="relative z-2 line-clamp-2 font-dot text-2xl leading-[1.02] font-bold text-[var(--t-masthead)] md:text-[28px]">
                       {program.code}
                     </span>
-                    <span className="font-mono text-[11px] text-[var(--t-text-muted)] tabular-nums">
-                      {program.durationSemesters} sem
+                    <span className="relative z-2 line-clamp-2 text-[12px] leading-3.5 text-[var(--t-text-muted)] transition-all duration-300 ease-in-out group-hover:text-[var(--t-masthead)] md:text-sm md:leading-4 md:tracking-tight">
+                      {program.fullName}
                     </span>
-                  </div>
-                  <span className="mt-3 line-clamp-2 text-[13px] leading-snug text-[var(--t-text-secondary)]">
-                    {program.fullName}
-                  </span>
-                </button>
-              ))}
-            </section>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-full left-0 z-1 aspect-square w-full rounded-full bg-[var(--t-accent)]/45 blur-[3vh] transition-all duration-300 ease-in-out group-hover:top-10"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         ) : (
           /* MASTER-DETAIL SPLIT-PANE READER */
@@ -412,8 +343,10 @@ export function StudyResourcesView({
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>All Programmes</span>
                 </button>
-                <h1 className="mt-1.5 font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--t-masthead)] sm:text-[30px]">
-                  {selectedProgram.code} — {selectedProgram.fullName}
+                <h1 className="mt-1.5 font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--t-masthead)] sm:text-[32px]">
+                  <span className="font-dot font-bold">{selectedProgram.code}</span>{' '}
+                  <span className="text-[var(--t-text-muted)]">—</span>{' '}
+                  {selectedProgram.fullName}
                 </h1>
               </div>
 
