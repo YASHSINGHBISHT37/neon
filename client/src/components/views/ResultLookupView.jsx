@@ -353,7 +353,7 @@ export function ResultLookupView({
               </span>
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-[26px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[32px]">
+              <h1 className="font-display text-[28px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
                 {student.name}
               </h1>
               {rankedStudents.length > 1 && (

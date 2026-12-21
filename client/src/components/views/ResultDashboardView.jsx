@@ -58,10 +58,10 @@ export function ResultDashboardView({
   };
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-5 sm:px-6">
+    <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6">
       {/* Native iOS Segmented Sub-Navigation */}
-      <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[12px] border border-[var(--t-border)] bg-[var(--t-surface-subtle)] p-1">
+      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[12px] border border-[var(--t-border)] bg-[var(--t-surface-alt)] p-1">
           <button
             type="button"
             onClick={() => setSubTab('dashboard')}

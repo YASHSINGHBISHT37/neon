@@ -263,17 +263,17 @@ export function LoginView({
   const usedAttempts = submitError?.attemptCount || failedAttempts;
 
   return (
-    <div className="mx-auto max-w-[520px] px-4 py-7 sm:px-6 lg:py-10">
+    <div className="mx-auto max-w-[520px] px-4 py-6 sm:px-6 lg:py-10">
       <motion.div
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.16 }}
         className="text-center"
       >
-        <h1 className="font-display text-[28px] leading-[1.15] font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
+        <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.03em] text-[var(--t-masthead)] sm:text-[34px]">
           GGSIPU Result Portal
         </h1>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--t-text-secondary)]">
+        <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--t-text-secondary)]">
           Fetch your semester results directly from{' '}
           <span className="font-mono text-[13px] text-[var(--t-masthead)]">
             examweb.ggsipu.ac.in
