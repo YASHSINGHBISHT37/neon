@@ -4,7 +4,7 @@
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "module": "ESNext",
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": ["vite/client"],
     "lib": [
       "ES2022",
       "DOM",
@@ -28,5 +28,5 @@
     "noEmit": true
   },
   "include": ["client/src", "server", "shared", "api", "vite.config.js"],
-  "exclude": ["dist"]
+  "exclude": ["dist", "client/dist", "client/node_modules", "node_modules"]
 }

@@ -1,13 +1,10 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
 import { initializeApp } from "firebase/app";
 import {
   Timestamp,
   collection,
   deleteDoc,
   doc,
+  documentId,
   getCountFromServer,
   getDoc,
   getDocFromServer,
@@ -15,17 +12,18 @@ import {
   getFirestore,
   initializeFirestore,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
-  where
+  where,
 } from "firebase/firestore";
 import firebaseConfig from "../../../firebase-applet-config.json";
-import { resolveCollegeInfo } from "../../../shared/ipuColleges";
-import { resolveProgrammeInfo } from "../../../shared/ipuProgrammes";
-import { computeStudentMetrics } from "../../../shared/ipuEngine";
-import { MAX_AVATAR_ID, deterministicAvatarId } from "./avatars";
+import { resolveCollegeInfo } from "../../../shared/ipuColleges.js";
+import { resolveProgrammeInfo } from "../../../shared/ipuProgrammes.js";
+import { computeStudentMetrics } from "../../../shared/ipuEngine.js";
 
 const app = initializeApp(firebaseConfig);
 let db;
@@ -39,22 +37,30 @@ try {
   db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 }
 
-const OperationType = {
+export const OperationType = {
   CREATE: "create",
   UPDATE: "update",
   DELETE: "delete",
   LIST: "list",
   GET: "get",
-  WRITE: "write"
+  WRITE: "write",
 };
 
-function handleFirestoreError(error, operationType, path) {
+export function handleFirestoreError(error, operationType, path) {
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
     operationType,
-    path
+    path,
+    authInfo: {
+      userId: null,
+      email: null,
+      emailVerified: null,
+      isAnonymous: null,
+      tenantId: null,
+      providerInfo: [],
+    },
   };
-  console.error("Firestore Error: ", JSON.stringify(errInfo));
+  console.error("Firestore Error:", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -67,127 +73,22 @@ async function testConnection() {
     }
   }
 }
+
 if (typeof import.meta !== "undefined" && import.meta.env?.DEV) {
   void testConnection();
 }
 
-function deterministicAvatarIndex(enrollmentNo, name) {
-  return deterministicAvatarId(enrollmentNo, name);
-}
-
-function clampString(val, minLen, maxLen, fallback) {
-  const clean = String(val || "").trim().slice(0, maxLen);
-  if (clean.length < minLen) return fallback.slice(0, maxLen);
-  return clean;
-}
-
-function clampNumber(val, min, max) {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return min;
-  return Math.min(max, Math.max(min, Number(num.toFixed(2))));
-}
-
-function sanitizeSemestersForCloud(semesters) {
-  if (!Array.isArray(semesters)) return [];
-  return semesters.slice(0, 12).map((sem, idx) => ({
-    semester: Math.min(12, Math.max(1, Math.round(Number(sem?.semester) || idx + 1))),
-    examSession: clampString(sem?.examSession, 2, 48, "GGSIPU Exam"),
-    subjects: (Array.isArray(sem?.subjects) ? sem.subjects : []).slice(0, 20).map((sub, subIdx) => ({
-      paperCode: clampString(sub?.paperCode, 2, 24, `P${subIdx + 1}`),
-      subjectName: clampString(sub?.subjectName, 2, 120, "Subject"),
-      credits: clampNumber(sub?.credits ?? 4, 0, 12),
-      creditsExplicit: Boolean(sub?.creditsExplicit),
-      type: clampString(sub?.type, 2, 24, "Theory"),
-      internal: Math.round(clampNumber(sub?.internal ?? 0, 0, 100)),
-      external: Math.round(clampNumber(sub?.external ?? 0, 0, 100))
-    }))
-  }));
-}
-
-function buildSemesterSummariesForCloud(metrics) {
-  const list = Array.isArray(metrics?.semesterSummaries) ? metrics.semesterSummaries : [];
-  return list.slice(0, 12).map((s) => ({
-    semester: Math.min(12, Math.max(1, Math.round(Number(s.semester) || 1))),
-    examSession: clampString(s.examSession, 2, 48, "GGSIPU Exam"),
-    sgpa: clampNumber(s.sgpa, 0, 10),
-    percentage: clampNumber(s.percentage, 0, 100),
-    earnedCredits: clampNumber(s.earnedCredits, 0, 60),
-    totalCredits: clampNumber(s.totalCredits, 0, 60),
-    subjectCount: Math.min(20, Math.max(0, Math.round(Number(s.subjectCount) || 0)))
-  }));
-}
-
-function buildTopSubjectsForCloud(semesters) {
-  const all = [];
-  for (const sem of Array.isArray(semesters) ? semesters : []) {
-    for (const sub of Array.isArray(sem?.subjects) ? sem.subjects : []) {
-      const internal = Math.round(clampNumber(sub?.internal ?? 0, 0, 100));
-      const external = Math.round(clampNumber(sub?.external ?? 0, 0, 100));
-      const total = Math.min(100, internal + external);
-      all.push({
-        paperCode: clampString(sub?.paperCode, 2, 24, "SUB"),
-        subjectName: clampString(sub?.subjectName, 2, 100, "Subject"),
-        semester: Math.min(12, Math.max(1, Math.round(Number(sem?.semester) || 1))),
-        credits: clampNumber(sub?.credits ?? 4, 0, 12),
-        internal,
-        external,
-        total
-      });
-    }
-  }
-  return all.sort((a, b) => b.total - a.total).slice(0, 6);
-}
-
-function cloudEntryToStudent(entry) {
-  if (!entry || !Array.isArray(entry.semesters) || entry.semesters.length === 0) {
-    return null;
-  }
-  const batchYear = parseInt(String(entry.batch || "").slice(0, 4), 10) || 2024;
-  const collegeInfo = resolveCollegeInfo({
-    collegeCode: entry.instituteCode,
-    enrollmentNo: entry.enrollmentNo,
-    collegeShort: entry.instituteShort,
-    collegeName: entry.instituteName,
-  });
-  const progInfo = resolveProgrammeInfo({
-    programmeCode: entry.programCode,
-    enrollmentNo: entry.enrollmentNo,
-    programmeShort: entry.programName,
-    programmeName: entry.programName,
-  });
-  return {
-    enrollmentNo: entry.enrollmentNo,
-    name: entry.displayName || "GGSIPU Student",
-    collegeCode: collegeInfo.code,
-    collegeShort: collegeInfo.short,
-    collegeName: collegeInfo.name,
-    programmeCode: progInfo.code,
-    programmeShort: progInfo.short,
-    programmeName: progInfo.name,
-    batchYear,
-    avatarId:
-      typeof entry.avatarId === "number" &&
-      Number.isFinite(entry.avatarId) &&
-      entry.avatarId >= 0 &&
-      entry.avatarId <= MAX_AVATAR_ID
-        ? Math.round(entry.avatarId)
-        : deterministicAvatarIndex(entry.enrollmentNo, entry.displayName),
-    avatarCustom: Boolean(entry.avatarCustom),
-    semesters: entry.semesters
-  };
-}
-
-const LEADERBOARD_CACHE_KEY = "semcheck_leaderboard_cache_v1";
+const LEADERBOARD_CACHE_KEY = "yyy_firestore_leaderboard_cache_v2";
 const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
 let memoryLeaderboardCache = null;
 
-function readCachedLeaderboardEntries() {
+export function readCachedLeaderboardEntries() {
   const now = Date.now();
   if (memoryLeaderboardCache && Array.isArray(memoryLeaderboardCache.entries)) {
     return {
       entries: memoryLeaderboardCache.entries,
       fetchedAt: memoryLeaderboardCache.fetchedAt,
-      isFresh: now - memoryLeaderboardCache.fetchedAt < LEADERBOARD_CACHE_TTL_MS
+      isFresh: now - memoryLeaderboardCache.fetchedAt < LEADERBOARD_CACHE_TTL_MS,
     };
   }
   if (typeof window === "undefined") {
@@ -203,24 +104,25 @@ function readCachedLeaderboardEntries() {
     return {
       entries,
       fetchedAt,
-      isFresh: fetchedAt > 0 && now - fetchedAt < LEADERBOARD_CACHE_TTL_MS
+      meta: parsed?.meta || null,
+      isFresh: fetchedAt > 0 && now - fetchedAt < LEADERBOARD_CACHE_TTL_MS,
     };
   } catch {
-    return { entries: [], fetchedAt: 0, isFresh: false };
+    return { entries: [], fetchedAt: 0, meta: null, isFresh: false };
   }
 }
 
-function writeCachedLeaderboardEntries(entries, fetchedAt = Date.now()) {
+function writeCachedLeaderboardEntries(entries, fetchedAt = Date.now(), meta = null) {
   const safeEntries = Array.isArray(entries) ? entries : [];
-  memoryLeaderboardCache = { entries: safeEntries, fetchedAt };
+  memoryLeaderboardCache = { entries: safeEntries, fetchedAt, meta };
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(
       LEADERBOARD_CACHE_KEY,
-      JSON.stringify({ entries: safeEntries, fetchedAt })
+      JSON.stringify({ entries: safeEntries, fetchedAt, meta })
     );
   } catch {
-    // Ignore storage quota or private browsing errors
+    // Ignore storage quota errors
   }
 }
 
@@ -232,152 +134,292 @@ function updateCachedLeaderboardAvatar(enrollmentNo, avatarId) {
       ? { ...entry, avatarId, avatarCustom: true }
       : entry
   );
-  writeCachedLeaderboardEntries(next, cached.fetchedAt);
+  writeCachedLeaderboardEntries(next, cached.fetchedAt, cached.meta);
 }
 
-async function fetchCloudLeaderboardEntries({ force = false } = {}) {
+function upsertCachedLeaderboardEntry(entry) {
+  if (!entry?.enrollmentNo) return;
   const cached = readCachedLeaderboardEntries();
-  if (!force && cached.isFresh) {
-    return cached.entries;
-  }
-
-  const path = "leaderboard_entries";
-  try {
-    const q = query(
-      collection(db, path),
-      where("isPublic", "==", true),
-      limit(100)
-    );
-    const snap = await getDocs(q);
-    const entries = snap.docs.map((d) => d.data());
-    writeCachedLeaderboardEntries(entries);
-    return entries;
-  } catch (error) {
-    if (cached.entries.length > 0) {
-      return cached.entries;
-    }
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+  const rest = cached.entries.filter((e) => e?.enrollmentNo !== entry.enrollmentNo);
+  const next = [entry, ...rest].sort((a, b) => Number(b?.cgpa || 0) - Number(a?.cgpa || 0));
+  writeCachedLeaderboardEntries(next, Date.now(), null);
 }
 
-async function syncStudentToCloudLeaderboard(student) {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return false;
-  }
-  const cleanEnrollment = String(student?.enrollmentNo || "").trim();
-  if (!/^[a-zA-Z0-9_-]{6,20}$/.test(cleanEnrollment)) return false;
-  if (!Array.isArray(student.semesters) || student.semesters.length === 0) return false;
+const clampStr = (v, min, max, fb) => {
+  const s = String(v || "").trim().slice(0, max);
+  return s.length < min ? fb.slice(0, max) : s;
+};
+const clampNum = (v, min, max) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Number(n.toFixed(2)))) : min;
+};
+const hashAvatarId = (seed = "") => {
+  let h = 0;
+  for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 17;
+};
 
+export function buildCloudLeaderboardEntry(student) {
+  const enrollmentNo = String(student?.enrollmentNo || "").trim();
   const metrics = computeStudentMetrics(student);
-  const path = `leaderboard_entries/${cleanEnrollment}`;
-  const docRef = doc(db, "leaderboard_entries", cleanEnrollment);
-  const latestSgpa =
-    metrics.semesterSummaries[metrics.semesterSummaries.length - 1]?.sgpa ?? metrics.cgpa;
-  const safeSemesters = sanitizeSemestersForCloud(student.semesters);
-
-  const collegeInfo = resolveCollegeInfo({
+  const college = resolveCollegeInfo({
     collegeCode: student.collegeCode,
-    enrollmentNo: cleanEnrollment,
+    enrollmentNo,
     collegeShort: student.collegeShort,
     collegeName: student.collegeName,
   });
-  const progInfo = resolveProgrammeInfo({
+  const prog = resolveProgrammeInfo({
     programmeCode: student.programmeCode,
-    enrollmentNo: cleanEnrollment,
+    enrollmentNo,
     programmeShort: student.programmeShort,
     programmeName: student.programmeName,
   });
 
-  const hasExplicitAvatar =
-    Boolean(student.avatarCustom) &&
-    typeof student.avatarId === "number" &&
-    Number.isFinite(student.avatarId) &&
-    student.avatarId >= 0 &&
-    student.avatarId <= MAX_AVATAR_ID;
-  const fallbackAvatarId = hasExplicitAvatar
-    ? Math.round(student.avatarId)
-    : deterministicAvatarIndex(cleanEnrollment, student.name);
+  const semesters = (Array.isArray(student.semesters) ? student.semesters : [])
+    .slice(0, 12)
+    .map((sem, i) => ({
+      semester: Math.min(12, Math.max(1, Math.round(Number(sem?.semester) || i + 1))),
+      examSession: clampStr(sem?.examSession, 2, 48, "GGSIPU Exam"),
+      subjects: (Array.isArray(sem?.subjects) ? sem.subjects : []).slice(0, 20).map((sub, j) => ({
+        paperCode: clampStr(sub?.paperCode || sub?.code, 2, 24, `P${j + 1}`),
+        subjectName: clampStr(sub?.subjectName || sub?.name, 2, 120, "Subject"),
+        credits: clampNum(sub?.credits ?? 4, 0, 12),
+        creditsExplicit: Boolean(sub?.creditsExplicit),
+        type: clampStr(sub?.type, 2, 24, "Theory"),
+        internal: Math.round(clampNum(sub?.internal ?? 0, 0, 100)),
+        external: Math.round(clampNum(sub?.external ?? 0, 0, 100)),
+      })),
+    }));
 
-  const sharedPayload = {
-    displayName: clampString(student.name, 2, 80, "GGSIPU Student"),
-    instituteCode: clampString(collegeInfo.code, 1, 16, "000"),
-    instituteShort: clampString(collegeInfo.short, 2, 32, "GGSIPU"),
-    instituteName: clampString(
-      collegeInfo.name,
-      2,
-      160,
-      "Affiliated GGSIPU Institute"
-    ),
-    programCode: clampString(progInfo.code, 1, 16, "027"),
-    programName: clampString(
-      progInfo.short || progInfo.name,
-      2,
-      80,
-      "GGSIPU Programme"
-    ),
-    batch: clampString(String(student.batchYear || 2024), 4, 16, "2024"),
-    cgpa: clampNumber(metrics.cgpa, 0, 10),
-    latestSgpa: clampNumber(latestSgpa, 0, 10),
-    percentage: clampNumber(metrics.ipuPercentage, 0, 100),
-    totalCredits: clampNumber(metrics.earnedCredits, 0, 400),
-    semesterCount: Math.min(12, Math.max(1, safeSemesters.length)),
-    semesterSummaries: buildSemesterSummariesForCloud(metrics),
-    topSubjects: buildTopSubjectsForCloud(safeSemesters),
-    semesters: safeSemesters,
-    avatarId: fallbackAvatarId,
-    avatarCustom: hasExplicitAvatar,
+  const semesterSummaries = (metrics.semesterSummaries || []).slice(0, 12).map((s) => ({
+    semester: Math.min(12, Math.max(1, Math.round(Number(s.semester) || 1))),
+    examSession: clampStr(s.examSession, 2, 48, "GGSIPU Exam"),
+    sgpa: clampNum(s.sgpa, 0, 10),
+    percentage: clampNum(s.percentage, 0, 100),
+    earnedCredits: clampNum(s.earnedCredits, 0, 60),
+    totalCredits: clampNum(s.totalCredits, 0, 60),
+    subjectCount: Math.min(20, Math.max(0, Math.round(Number(s.subjectCount) || 0))),
+  }));
+
+  const topSubjects = semesters
+    .flatMap((sem) =>
+      sem.subjects.map((sub) => ({
+        paperCode: sub.paperCode,
+        subjectName: sub.subjectName,
+        semester: sem.semester,
+        credits: sub.credits,
+        internal: sub.internal,
+        external: sub.external,
+        total: Math.min(100, sub.internal + sub.external),
+      }))
+    )
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 6);
+
+  const latestSgpa = semesterSummaries[semesterSummaries.length - 1]?.sgpa ?? metrics.cgpa;
+
+  return {
+    enrollmentNo,
+    displayName: clampStr(student.name, 2, 80, "GGSIPU Student"),
+    instituteCode: clampStr(college.code, 1, 16, "000"),
+    instituteShort: clampStr(college.short, 2, 32, "GGSIPU"),
+    instituteName: clampStr(college.name, 2, 160, "Affiliated GGSIPU Institute"),
+    programCode: clampStr(prog.code, 1, 16, "027"),
+    programName: clampStr(prog.short || prog.name, 2, 80, "GGSIPU Programme"),
+    batch: clampStr(String(student.batchYear || 2024), 4, 16, "2024"),
+    cgpa: clampNum(metrics.cgpa, 0, 10),
+    latestSgpa: clampNum(latestSgpa, 0, 10),
+    percentage: clampNum(metrics.ipuPercentage, 0, 100),
+    totalCredits: clampNum(metrics.earnedCredits, 0, 400),
+    semesterCount: Math.min(12, Math.max(1, semesters.length)),
+    semesterSummaries,
+    topSubjects,
+    semesters,
+    avatarId: hashAvatarId(enrollmentNo || student.name),
+    avatarCustom: false,
     isPublic: true,
-    updatedAt: serverTimestamp()
   };
+}
 
+export async function syncStudentToCloudLeaderboard(student) {
+  const entry = buildCloudLeaderboardEntry(student);
+  if (!/^[a-zA-Z0-9_-]{6,20}$/.test(entry.enrollmentNo) || entry.semesters.length === 0) {
+    return entry;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return entry;
+  }
+
+  const path = `leaderboard_entries/${entry.enrollmentNo}`;
+  const docRef = doc(db, "leaderboard_entries", entry.enrollmentNo);
   try {
-    const existingSnap = await getDoc(docRef);
-    if (existingSnap.exists()) {
-      const existingData = existingSnap.data();
-      const existingCustom = Boolean(existingData?.avatarCustom);
-      const existingAvatar = existingData?.avatarId;
-      const keepExistingCustom =
-        !hasExplicitAvatar &&
-        existingCustom &&
-        typeof existingAvatar === "number" &&
-        existingAvatar >= 0 &&
-        existingAvatar <= MAX_AVATAR_ID;
+    const existing = await getDoc(docRef);
+    let finalAvatarId = entry.avatarId;
+    let finalAvatarCustom = false;
+
+    if (existing.exists()) {
+      const prev = existing.data();
+      if (prev?.avatarCustom && typeof prev.avatarId === "number" && prev.avatarId >= 0 && prev.avatarId <= 16) {
+        finalAvatarId = Math.round(prev.avatarId);
+        finalAvatarCustom = true;
+      }
+      const { enrollmentNo: _omit, ...updatable } = entry;
       await updateDoc(docRef, {
-        ...sharedPayload,
-        avatarId: keepExistingCustom ? Math.round(existingAvatar) : fallbackAvatarId,
-        avatarCustom: keepExistingCustom ? true : hasExplicitAvatar
+        ...updatable,
+        avatarId: finalAvatarId,
+        avatarCustom: finalAvatarCustom,
+        updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(docRef, {
-        enrollmentNo: cleanEnrollment,
+        ...entry,
         ownerUid: "portal",
-        ...sharedPayload,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
     }
-    return true;
+
+    const synced = { ...entry, avatarId: finalAvatarId, avatarCustom: finalAvatarCustom };
+    upsertCachedLeaderboardEntry(synced);
+    return synced;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
-async function updateCloudLeaderboardAvatar(enrollmentNo, avatarId) {
+export const LEADERBOARD_PAGE_SIZE = 25;
+
+export async function fetchLeaderboardPage({
+  pageSize = LEADERBOARD_PAGE_SIZE,
+  cursor = null,
+  college = "ALL",
+  program = "ALL",
+  force = false,
+} = {}) {
+  const isDefaultFirstPage = !cursor && college === "ALL" && program === "ALL";
+  const cached = isDefaultFirstPage ? readCachedLeaderboardEntries() : null;
+  if (isDefaultFirstPage && !force && cached?.isFresh && cached.entries.length > 0) {
+    const sliced = cached.entries.slice(0, pageSize);
+    const last = sliced[sliced.length - 1];
+    return {
+      entries: sliced,
+      cursor: cached.meta?.cursor ?? (last ? { cgpa: Number(last.cgpa || 0), id: last.enrollmentNo } : null),
+      hasMore: Boolean(cached.meta?.hasMore ?? cached.entries.length >= pageSize),
+      totalCount: typeof cached.meta?.totalCount === "number" ? cached.meta.totalCount : null,
+      usedFallback: Boolean(cached.meta?.usedFallback),
+    };
+  }
+
+  const path = "leaderboard_entries";
+  const filters = [where("isPublic", "==", true)];
+  if (college && college !== "ALL") filters.push(where("instituteShort", "==", college));
+  if (program && program !== "ALL") filters.push(where("programName", "==", program));
+
+  try {
+    const constraints = [
+      ...filters,
+      orderBy("cgpa", "desc"),
+      orderBy(documentId()),
+      ...(cursor ? [startAfter(cursor.cgpa, cursor.id)] : []),
+      limit(pageSize + 1),
+    ];
+
+    const [snap, countSnap] = await Promise.all([
+      getDocs(query(collection(db, path), ...constraints)),
+      !cursor ? getCountFromServer(query(collection(db, path), ...filters)).catch(() => null) : Promise.resolve(null),
+    ]);
+
+    const hasMore = snap.docs.length > pageSize;
+    const docs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    const entries = docs.map((d) => d.data());
+    const lastDoc = docs[docs.length - 1];
+    const nextCursor = lastDoc
+      ? { cgpa: Number(lastDoc.data()?.cgpa || 0), id: lastDoc.id }
+      : null;
+
+    const totalCount = countSnap ? countSnap.data().count : null;
+    if (isDefaultFirstPage) {
+      writeCachedLeaderboardEntries(entries, Date.now(), {
+        cursor: nextCursor,
+        hasMore,
+        totalCount,
+        usedFallback: false,
+      });
+    }
+
+    return {
+      entries,
+      cursor: nextCursor,
+      hasMore,
+      totalCount,
+      usedFallback: false,
+    };
+  } catch (error) {
+    const isMissingIndex =
+      error?.code === "failed-precondition" ||
+      String(error?.message || "").toLowerCase().includes("index");
+
+    if (isMissingIndex) {
+      const snap = await getDocs(query(collection(db, path), ...filters, limit(100)));
+      const sorted = snap.docs
+        .map((d) => d.data())
+        .sort((a, b) => Number(b.cgpa || 0) - Number(a.cgpa || 0));
+      if (isDefaultFirstPage) writeCachedLeaderboardEntries(sorted);
+      return {
+        entries: sorted,
+        cursor: null,
+        hasMore: false,
+        totalCount: sorted.length,
+        usedFallback: true,
+      };
+    }
+
+    if (isDefaultFirstPage && cached?.entries.length > 0) {
+      return {
+        entries: cached.entries,
+        cursor: null,
+        hasMore: false,
+        totalCount: null,
+        usedFallback: true,
+      };
+    }
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchCloudLeaderboardEntries({ force = false } = {}) {
+  const res = await fetchLeaderboardPage({ pageSize: 100, force });
+  return res.entries;
+}
+
+export async function fetchStudentByEnrollment(enrollmentNo) {
+  const cleanEnrollment = String(enrollmentNo || "").trim();
+  if (!/^[a-zA-Z0-9_-]{6,20}$/.test(cleanEnrollment)) return null;
+
+  const path = `leaderboard_entries/${cleanEnrollment}`;
+  try {
+    const snap = await getDoc(doc(db, "leaderboard_entries", cleanEnrollment));
+    if (!snap.exists()) return null;
+    return snap.data();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function updateCloudLeaderboardAvatar(enrollmentNo, avatarId) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return false;
   }
   const cleanEnrollment = String(enrollmentNo || "").trim();
   if (!/^[a-zA-Z0-9_-]{6,20}$/.test(cleanEnrollment)) return false;
-  const safeAvatarId = Math.min(
-    MAX_AVATAR_ID,
-    Math.max(0, Math.round(Number(avatarId) || 0))
-  );
+
+  const safeAvatarId = Math.min(16, Math.max(0, Math.round(Number(avatarId) || 0)));
   const path = `leaderboard_entries/${cleanEnrollment}`;
-  const docRef = doc(db, "leaderboard_entries", cleanEnrollment);
   try {
-    await updateDoc(docRef, {
+    await updateDoc(doc(db, "leaderboard_entries", cleanEnrollment), {
       avatarId: safeAvatarId,
       avatarCustom: true,
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
     updateCachedLeaderboardAvatar(cleanEnrollment, safeAvatarId);
     return true;
@@ -392,7 +434,7 @@ async function updateCloudLeaderboardAvatar(enrollmentNo, avatarId) {
   }
 }
 
-const PRESENCE_SESSION_KEY = "ipu_presence_session_v1";
+const PRESENCE_SESSION_KEY = "yyy_presence_session_v1";
 const PRESENCE_HEARTBEAT_MS = 180000;
 const PRESENCE_ACTIVE_WINDOW_MS = 240000;
 
@@ -404,7 +446,7 @@ function getOrCreatePresenceSessionId() {
       return existing;
     }
   } catch {
-    // sessionStorage unavailable
+    // Ignore storage errors
   }
 
   let id = "";
@@ -417,7 +459,7 @@ function getOrCreatePresenceSessionId() {
       }
     }
   } catch {
-    // fallback below
+    // Fallback below
   }
 
   if (id.length < 24) {
@@ -430,12 +472,12 @@ function getOrCreatePresenceSessionId() {
   try {
     window.sessionStorage.setItem(PRESENCE_SESSION_KEY, id);
   } catch {
-    // ignore storage quota/privacy restrictions
+    // Ignore storage errors
   }
   return id;
 }
 
-function startPresenceTracking(onCountChange) {
+export function startPresenceTracking(onCountChange) {
   if (typeof window === "undefined") {
     return () => {};
   }
@@ -445,15 +487,18 @@ function startPresenceTracking(onCountChange) {
   let disposed = false;
   let lastPingAt = Date.now();
 
+  const PRESENCE_TTL_MS = 10 * 60 * 1000;
+
   const sendHeartbeat = () => {
     if (disposed) return;
     lastPingAt = Date.now();
     void setDoc(presenceRef, {
       sessionId,
       active: true,
-      lastSeen: serverTimestamp()
+      lastSeen: serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(Date.now() + PRESENCE_TTL_MS),
     }).catch(() => {
-      // Offline or blocked — keep local fallback active
+      // Offline or blocked
     });
   };
 
@@ -514,16 +559,4 @@ function startPresenceTracking(onCountChange) {
   };
 }
 
-export {
-  OperationType,
-  cloudEntryToStudent,
-  db,
-  deterministicAvatarIndex,
-  fetchCloudLeaderboardEntries,
-  handleFirestoreError,
-  readCachedLeaderboardEntries,
-  startPresenceTracking,
-  syncStudentToCloudLeaderboard,
-  updateCloudLeaderboardAvatar,
-  writeCachedLeaderboardEntries
-};
+export { db };

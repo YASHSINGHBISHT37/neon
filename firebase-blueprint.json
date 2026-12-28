@@ -155,6 +155,11 @@
           "type": "string",
           "format": "date-time",
           "description": "Server timestamp of the latest presence heartbeat."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Expiration timestamp (10 minutes after latest heartbeat) used by Firestore TTL policy for automatic cleanup."
         }
       },
       "required": [

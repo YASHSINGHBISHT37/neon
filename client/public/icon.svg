@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="116" fill="#111113"/>
-  <rect x="14" y="14" width="484" height="484" rx="102" fill="none" stroke="#ffffff" stroke-opacity="0.11" stroke-width="4"/>
-  <!-- Bold geometric SC monogram -->
-  <text x="256" y="316" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif" font-size="228" font-weight="800" letter-spacing="-10" fill="#ffffff">SC</text>
-  <!-- Crisp iOS Blue underline bar -->
-  <rect x="116" y="372" width="280" height="22" rx="11" fill="#007AFF"/>
-</svg>

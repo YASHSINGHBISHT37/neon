@@ -107,13 +107,18 @@ service cloud.firestore {
     // Validation Blueprint: ActivePresence (Zero PII, ephemeral heartbeat)
     function isValidActivePresence(data, sessionId) {
       return data.keys().hasAll(['sessionId', 'active', 'lastSeen'])
-        && data.keys().hasOnly(['sessionId', 'active', 'lastSeen'])
+        && data.keys().hasOnly(['sessionId', 'active', 'lastSeen', 'expiresAt'])
         && data.sessionId is string
         && data.sessionId == sessionId
         && isValidPresenceId(data.sessionId)
         && data.active is bool
         && data.active == true
-        && data.lastSeen is timestamp;
+        && data.lastSeen is timestamp
+        && (!('expiresAt' in data) || (
+          data.expiresAt is timestamp
+          && data.expiresAt > request.time
+          && data.expiresAt <= request.time + duration.value(1, 'h')
+        ));
     }
 
     // Collection 1: Public Academic Leaderboard Entries (Zero PII, auto-synced on GGSIPU portal login)
@@ -161,7 +166,7 @@ service cloud.firestore {
         && isValidActivePresence(incoming(), sessionId)
         && incoming().sessionId == existing().sessionId
         && incoming().lastSeen == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['lastSeen']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastSeen', 'expiresAt']);
 
       allow delete: if isValidPresenceId(sessionId)
         && existing().sessionId == sessionId;
