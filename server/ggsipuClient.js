@@ -241,6 +241,140 @@ function toNum(raw) {
   return match ? Math.max(0, Math.round(Number.parseFloat(match[0]))) : 0;
 }
 
+export function normalizeGender(raw) {
+  const cleaned = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!cleaned || /^(-|--|na|n\/a|null|undefined|unknown|none)$/i.test(cleaned)) return "";
+  const upper = cleaned.toUpperCase();
+  if (upper === "M" || upper === "MALE" || upper === "BOY") return "Male";
+  if (upper === "F" || upper === "FEMALE" || upper === "GIRL") return "Female";
+  if (upper === "O" || upper === "OTHER" || upper === "TRANSGENDER" || upper === "T") return "Other";
+  if (cleaned.length > 24 || !/^[a-zA-Z\s-]+$/.test(cleaned)) return "";
+  return cleaned.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function extractGenderFromProfileHtml(html = "") {
+  if (!html || typeof html !== "string") return "";
+  const $ = cheerio.load(html);
+  const labelRe = /^(?:student\s*)?(?:gender|sex)\s*[:\-]?\s*$/i;
+
+  const candidates = [];
+
+  $("th, td").each((_, el) => {
+    const label = $(el).text().replace(/\s+/g, " ").trim();
+    if (labelRe.test(label)) {
+      let next = $(el).next("td, th");
+      while (next.length && /^[:\-–—]?$/.test(next.text().replace(/\s+/g, " ").trim())) {
+        next = next.next("td, th");
+      }
+      const nextText = next.text().replace(/\s+/g, " ").trim();
+      if (nextText) candidates.push(nextText);
+    }
+  });
+
+  $("dt").each((_, el) => {
+    const label = $(el).text().replace(/\s+/g, " ").trim();
+    if (labelRe.test(label)) {
+      const nextText = $(el).next("dd").text().replace(/\s+/g, " ").trim();
+      if (nextText) candidates.push(nextText);
+    }
+  });
+
+  $("label, strong, b, span, div, p, .info-label, .label, .field-label").each((_, el) => {
+    if ($(el).children().length > 0) return;
+    const label = $(el).text().replace(/\s+/g, " ").trim();
+    if (!labelRe.test(label)) return;
+    let next = $(el).next();
+    while (next.length && /^[:\-–—]?$/.test(next.text().replace(/\s+/g, " ").trim())) {
+      next = next.next();
+    }
+    const sibling = next.text().replace(/\s+/g, " ").trim();
+    if (sibling) candidates.push(sibling);
+    const parentText = $(el).parent().text().replace(/\s+/g, " ").trim();
+    const afterLabel = parentText.replace(/^(?:student\s*)?(?:gender|sex)\s*[:\-–—]?\s*/i, "").trim();
+    if (afterLabel && afterLabel !== parentText && afterLabel.length <= 24) {
+      candidates.push(afterLabel);
+    }
+    const parentVal = $(el)
+      .parent()
+      .find(".info-value, .value, .field-value, span, p, div, td")
+      .not(el)
+      .first()
+      .text()
+      .replace(/\s+/g, " ")
+      .trim();
+    if (parentVal && !labelRe.test(parentVal)) candidates.push(parentVal);
+  });
+
+  $("input[type='radio'][name], input[type='radio'][id]").each((_, el) => {
+    const key = `${$(el).attr("name") || ""} ${$(el).attr("id") || ""}`;
+    if (/\b(gender|sex)\b/i.test(key) && $(el).attr("checked") !== undefined) {
+      const val = String($(el).attr("value") || "").trim();
+      if (val) candidates.push(val);
+    }
+  });
+
+  $("input[name], input[id]").each((_, el) => {
+    if (String($(el).attr("type") || "").toLowerCase() === "radio") return;
+    const key = `${$(el).attr("name") || ""} ${$(el).attr("id") || ""}`;
+    if (/\b(gender|sex|sgender|stgender)\b/i.test(key)) {
+      const val = String($(el).attr("value") || "").trim();
+      if (val) candidates.push(val);
+    }
+  });
+
+  $("select[name], select[id]").each((_, el) => {
+    const key = `${$(el).attr("name") || ""} ${$(el).attr("id") || ""}`;
+    if (/\b(gender|sex|sgender|stgender)\b/i.test(key)) {
+      const selected = $(el).find("option[selected]").first();
+      const val = String(selected.text() || selected.attr("value") || "").trim();
+      if (val) candidates.push(val);
+    }
+  });
+
+  for (const raw of candidates) {
+    const normalized = normalizeGender(raw);
+    if (normalized) return normalized;
+  }
+
+  const scriptMatch = html.match(/["']?(?:gender|sex|sgender|stgender)["']?\s*[:=]\s*["']\s*(male|female|other|transgender|m|f|o)\s*["']/i);
+  if (scriptMatch?.[1]) {
+    const normalized = normalizeGender(scriptMatch[1]);
+    if (normalized) return normalized;
+  }
+
+  const bodyText = $("body").text().replace(/\s+/g, " ").trim();
+  const match = bodyText.match(/\b(?:gender|sex)\s*[:\-]\s*(male|female|other|transgender|m|f)\b/i);
+  return match?.[1] ? normalizeGender(match[1]) : "";
+}
+
+export function extractProfileDiagnostics(html = "") {
+  if (!html || typeof html !== "string") return { len: 0 };
+  const $ = cheerio.load(html);
+  const title = $("title").first().text().replace(/\s+/g, " ").trim();
+  const hasGenderWord = /\b(gender|sex|sgender|stgender)\b/i.test(html);
+  const scripts = [];
+  $("script[src]").each((_, el) => {
+    const src = String($(el).attr("src") || "").replace(/;jsessionid=[^?]+/i, "");
+    if (src && !/jquery|bootstrap/i.test(src)) scripts.push(src);
+  });
+  const ajaxUrls = Array.from(
+    new Set((html.match(/\/web\/student\/[a-zA-Z0-9/_-]+/g) || []).slice(0, 12))
+  );
+  const labels = [];
+  $("th, dt, label, strong, b").each((_, el) => {
+    const t = $(el).text().replace(/\s+/g, " ").trim();
+    if (t && t.length <= 32 && !/\d{5,}/.test(t)) labels.push(t);
+  });
+  return {
+    len: html.length,
+    title,
+    hasGenderWord,
+    scripts: scripts.slice(0, 8),
+    ajaxUrls,
+    labels: Array.from(new Set(labels)).slice(0, 20),
+  };
+}
+
 export function parseResultPayload(payload, defaultSemester) {
   const header = Array.isArray(payload.header) ? payload.header.map((h) => String(h ?? "").trim().toLowerCase()) : [];
   const rows = Array.isArray(payload.stresult) ? payload.stresult : [];
@@ -300,7 +434,7 @@ export function parseResultPayload(payload, defaultSemester) {
   return { profile: payload.stprofile, subjects, hasExplicitSemesterCol: semCol >= 0 };
 }
 
-export function buildStudentRecord(profile, subjects, fallbackEnrollment) {
+export function buildStudentRecord(profile, subjects, fallbackEnrollment, extraGender = "") {
   const enrollmentNo = String(profile?.nrollno ?? fallbackEnrollment).replace(/\D/g, "") || fallbackEnrollment;
   const collegeCode = enrollmentNo.length >= 6 ? enrollmentNo.slice(3, 6) : "000";
   const programmeCode = enrollmentNo.length >= 9 ? enrollmentNo.slice(6, 9) : "000";
@@ -309,6 +443,14 @@ export function buildStudentRecord(profile, subjects, fallbackEnrollment) {
   const college = resolveCollegeInfo({ collegeCode, enrollmentNo, collegeName: profile?.iname ?? profile?.instname });
   const prog = resolveProgrammeInfo({ programmeCode, enrollmentNo, programmeName: profile?.prgname });
   const name = String(profile?.stname ?? `Student ${enrollmentNo}`).trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  const gender =
+    normalizeGender(profile?.gender) ||
+    normalizeGender(profile?.sex) ||
+    normalizeGender(profile?.sgender) ||
+    normalizeGender(profile?.stgender) ||
+    normalizeGender(profile?.gen) ||
+    normalizeGender(profile?.ssex) ||
+    normalizeGender(extraGender);
 
   const semMap = new Map();
   for (const sub of subjects) {
@@ -331,6 +473,7 @@ export function buildStudentRecord(profile, subjects, fallbackEnrollment) {
   return {
     enrollmentNo,
     name,
+    ...(gender ? { gender } : {}),
     collegeCode: college.code,
     collegeShort: college.short,
     collegeName: college.name,

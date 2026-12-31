@@ -39,7 +39,7 @@ export default function CompareModal({
 
                 <div className='grid grid-cols-[1fr_auto_1fr] items-center gap-3'>
                     <div className='flex items-center gap-2.5 min-w-0'>
-                        <img src={target.image} alt={target.name} decoding='async' width='48' height='48' className='w-12 h-12 object-contain shrink-0' />
+                        <img src={target.image} alt={target.name} decoding='async' width='48' height='48' className='w-12 h-12 object-contain shrink-0 [image-rendering:pixelated]' />
                         <div className='min-w-0'>
                             <p className='text-[10px] font-dot text-muted-text'>#{target.rank}</p>
                             <h2 className='text-sm sm:text-base font-dot font-bold uppercase truncate'>{target.name}</h2>
@@ -57,7 +57,7 @@ export default function CompareModal({
                             </p>
                             <h2 className='text-sm sm:text-base font-dot font-bold uppercase truncate'>{peer.name}</h2>
                         </div>
-                        <img src={peer.image} alt={peer.name} decoding='async' width='48' height='48' className='w-12 h-12 object-contain shrink-0' />
+                        <img src={peer.image} alt={peer.name} decoding='async' width='48' height='48' className='w-12 h-12 object-contain shrink-0 [image-rendering:pixelated]' />
                     </div>
                 </div>
 

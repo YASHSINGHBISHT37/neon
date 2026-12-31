@@ -78,7 +78,7 @@ export default function AvatarModal({
                                         : 'border-border-10 bg-muted-bg hover:border-accent'
                                 }`}
                             >
-                                <img src={avatar.src} alt={avatar.label} loading='lazy' decoding='async' width='56' height='56' className='w-14 h-14 object-contain' />
+                                <img src={avatar.src} alt={avatar.label} loading='lazy' decoding='async' width='56' height='56' className='w-14 h-14 object-contain [image-rendering:pixelated]' />
                                 <span className='text-[11px] font-dot text-muted-text mt-1'>{avatar.label}</span>
                             </button>
                         )

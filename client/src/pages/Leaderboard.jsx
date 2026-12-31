@@ -378,7 +378,7 @@ export default function Leaderboard() {
                                                     src={item.image}
                                                     alt={item.name}
                                                     decoding='async'
-                                                    className='w-20 sm:w-28 md:w-40 object-contain absolute bottom-1 group-hover:scale-105 transition-transform duration-300'
+                                                    className='w-20 sm:w-28 md:w-40 object-contain absolute bottom-1 group-hover:scale-105 transition-transform duration-300 [image-rendering:pixelated]'
                                                 />
                                             </div>
                                             <div className='rounded-2xl border border-border-10 w-full p-2.5 sm:p-3 bg-muted-bg group-hover:border-accent transition-colors text-center'>
@@ -547,7 +547,7 @@ export default function Leaderboard() {
                                             </div>
 
                                             <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-hidden">
-                                                <img src={student.image} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
+                                                <img src={student.image} alt={student.name} loading="lazy" decoding="async" className="w-full h-full object-contain [image-rendering:pixelated]" />
                                             </div>
 
                                             <div className="flex-1 min-w-0 overflow-hidden">

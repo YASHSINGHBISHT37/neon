@@ -45,7 +45,7 @@ export default function StudentDrawer({
                             title='Change avatar (saves to Firestore)'
                             className='w-20 h-20 shrink-0 flex items-center justify-center relative cursor-pointer group'
                         >
-                            <img src={student.image} alt={student.name} decoding='async' className='w-full h-full object-contain' />
+                            <img src={student.image} alt={student.name} decoding='async' className='w-full h-full object-contain [image-rendering:pixelated]' />
                             <span className='border border-bg text-xs absolute right-0 bottom-0 rounded-full bg-accent text-white w-6 h-6 flex items-center justify-center group-hover:scale-110 transition-transform'>
                                 <i className='ph ph-pencil-simple' />
                             </span>

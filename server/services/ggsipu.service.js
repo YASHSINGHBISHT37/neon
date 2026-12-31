@@ -6,8 +6,10 @@ import {
   classifyLoginError,
   clearFailedAttempts,
   createPortalClient,
+  extractGenderFromProfileHtml,
   extractHtmlTitle,
   extractPortalSystemMessage,
+  extractProfileDiagnostics,
   extractSelectOptions,
   getJSessionId,
   inspectSearchForm,
@@ -364,6 +366,94 @@ export async function loginAndFetchStudent({ username, hashedPassword, captcha, 
     };
   }
 
+  let extraGender = "";
+  const profileKeys = profile && typeof profile === "object" ? Object.keys(profile) : [];
+  const hasProfileGender = Boolean(
+    profile?.gender || profile?.sex || profile?.sgender || profile?.stgender || profile?.gen || profile?.ssex
+  );
+  if (subjects.length > 0 && !hasProfileGender) {
+    extraGender = extractGenderFromProfileHtml(homeHtml);
+  }
+  if (subjects.length > 0 && !hasProfileGender && !extraGender) {
+    try {
+      let profilePath = "/web/student/profile";
+      let profileHtml = "";
+      let profileResData = null;
+      let profileStatus = 0;
+      let profileLocation = "";
+
+      for (let hop = 0; hop < 3; hop++) {
+        const profileRes = await client.get(profilePath, {
+          timeout: 5000,
+          maxRedirects: 0,
+          headers: {
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            Referer: cleanHomeReferer || `${GGSIPU_ORIGIN}/web/student/studenthome`,
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "same-origin",
+            "Sec-Fetch-User": "?1",
+            "Upgrade-Insecure-Requests": "1",
+            Cookie: getCookieHeader() || `JSESSIONID=${activeSession}`,
+          },
+        });
+        updateCookies(profileRes.headers);
+        profileStatus = profileRes.status;
+        profileLocation = String(profileRes.headers.location || "");
+        profileResData = profileRes.data;
+        profileHtml = typeof profileRes.data === "string" ? profileRes.data : "";
+        activeSession = getJSessionId(cookies, profileRes.headers, profileHtml, profileLocation) || activeSession;
+        if (activeSession) cookies.set("JSESSIONID", activeSession);
+
+        if (profileLocation && profileRes.status >= 300 && profileRes.status < 400) {
+          if (/\/login/i.test(profileLocation)) break;
+          try {
+            const resolved = new URL(profileLocation, `${GGSIPU_ORIGIN}/web/`);
+            const next = resolved.pathname.replace(/;jsessionid=[^/?#]+/i, "") + resolved.search;
+            if (resolved.origin === GGSIPU_ORIGIN && next !== profilePath) {
+              profilePath = next;
+              continue;
+            }
+          } catch {
+            break;
+          }
+        }
+        break;
+      }
+
+      if (profileStatus >= 200 && profileStatus < 300) {
+        if (profileHtml) {
+          extraGender = extractGenderFromProfileHtml(profileHtml);
+        }
+        if (!extraGender && profileResData && typeof profileResData === "object") {
+          extraGender =
+            profileResData.gender ||
+            profileResData.sex ||
+            profileResData.sgender ||
+            profileResData.stgender ||
+            profileResData.gen ||
+            profileResData.ssex ||
+            "";
+        }
+      }
+
+      if (!extraGender) {
+        console.warn("[ipu][gender] not found", {
+          profileKeys,
+          profileStatus,
+          profileLocation,
+          profileDiag: extractProfileDiagnostics(profileHtml),
+        });
+      }
+    } catch (err) {
+      extraGender = "";
+      console.warn("[ipu][gender] profile fetch error", {
+        profileKeys,
+        error: err instanceof Error ? err.message : "unknown",
+      });
+    }
+  }
+
   client.get("/web/logout", {
     timeout: 4000,
     headers: { Cookie: getCookieHeader() || `JSESSIONID=${activeSession}` },
@@ -391,7 +481,7 @@ export async function loginAndFetchStudent({ username, hashedPassword, captcha, 
     };
   }
 
-  const student = buildStudentRecord(profile, subjects, username);
+  const student = buildStudentRecord(profile, subjects, username, extraGender);
   liveLeaderboardStore.set(student.enrollmentNo, student);
   if (liveLeaderboardStore.size > 500) liveLeaderboardStore.delete(liveLeaderboardStore.keys().next().value);
 

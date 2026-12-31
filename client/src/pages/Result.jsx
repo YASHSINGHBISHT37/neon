@@ -81,6 +81,7 @@ export default function Result() {
     const details = [
         { label: "Enrollment No.", value: student.enrollmentNo ?? "—" },
         { label: "Year of admission", value: student.yearOfAdmission ?? "—" },
+        { label: "Gender", value: student.gender || "—" },
         { label: "Institute", value: student.institute ?? "—", code: student.instituteCode || '—' },
         { label: "Program", value: student.program ?? "—", code: student.programCode || '—' },
     ]
@@ -186,7 +187,7 @@ export default function Result() {
             </div>
 
             {/* Details */}
-            <div className='w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 border border-border-10 rounded-3xl p-4 bg-muted-bg'>
+            <div className='w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.6fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] gap-4 border border-border-10 rounded-3xl p-4 bg-muted-bg'>
                 {details.map((item) => (
                     <div key={item.label} className='flex flex-col gap-0.5'>
                         <div className='flex items-center gap-2'>

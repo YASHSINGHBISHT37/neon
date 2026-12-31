@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff5c2a"/>
+      <stop offset="52%" stop-color="#fe330a"/>
+      <stop offset="100%" stop-color="#9e1900"/>
+    </linearGradient>
+    <radialGradient id="gl" cx="50%" cy="14%" r="60%">
+      <stop offset="0%" stop-color="rgba(255, 196, 168, 0.45)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <linearGradient id="mk" x1="18" y1="14" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ffd9cc"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#gl)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="rgba(255, 255, 255, 0.34)" stroke-width="1.5"/>
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M18 16C18 14.895 18.895 14 20 14H34.5C42.508 14 48 18.925 48 26.2C48 31.38 45.14 35.42 40.35 37.24L47.36 47.42C48.14 48.55 47.33 50.1 45.95 50.1H38.56C37.9 50.1 37.28 49.77 36.91 49.22L30.35 39.2H27.8V48.1C27.8 49.205 26.905 50.1 25.8 50.1H20C18.895 50.1 18 49.205 18 48.1V16ZM27.8 22.7V30.8H33.55C36.68 30.8 38.45 29.18 38.45 26.75C38.45 24.32 36.68 22.7 33.55 22.7H27.8Z" fill="url(#mk)"/>
+</svg>

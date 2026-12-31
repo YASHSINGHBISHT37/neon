@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useLocation } from "react-router-dom";
 import { startPresenceTracking } from '../../lib/firebase';
+import BrandLogo, { getStoredLogoVariant, saveLogoVariant, syncBrowserFavicon } from './BrandLogo';
+import LogoPickerModal from './LogoPickerModal';
 
 const navItems = [
     { name: "Login", href: "/" },
@@ -17,6 +19,8 @@ export default function Nav() {
     const location = useLocation();
     const pathname = location.pathname;
     const [onlineCount, setOnlineCount] = useState(1);
+    const [logoVariant, setLogoVariant] = useState(() => getStoredLogoVariant())
+    const [logoPickerOpen, setLogoPickerOpen] = useState(false)
     const [theme, setTheme] = useState(() => {
         try {
             return localStorage.getItem('theme') || 'light'
@@ -40,12 +44,26 @@ export default function Nav() {
         })
     }, [])
 
+    useEffect(() => {
+        syncBrowserFavicon(logoVariant)
+    }, [logoVariant])
+
+    const handleSelectLogo = (variantId) => {
+        setLogoVariant(saveLogoVariant(variantId))
+    }
+
     return (
+        <>
         <nav className="w-full fixed left-0 top-0 md:p-2 md:px-7 z-9999 text-text backdrop-blur-xl bg-bg/90 border-b border-border-10 md:border-none">
             <div className='flex items-center justify-between w-full px-4 p-1.5 bg-bg/80 md:rounded-2xl md:border md:border-border-10'>
-                <Link to="/" className="flex items-center gap-2">
-                    <img src="/favicon/favicon.ico" alt="myResult" className="w-9 h-9 aspect-square relative rounded-lg" />
-                    <span className="font-dot font-bold text-lg tracking-tight hidden sm:inline">myResult</span>
+                <Link to="/" className="group flex items-center gap-2.5 shrink-0">
+                    <BrandLogo
+                        variant={logoVariant}
+                        size={36}
+                        idPrefix="nav"
+                        className="shrink-0 transition-transform duration-150 ease-out group-hover:scale-105"
+                    />
+                    <span className="font-dot font-bold text-lg tracking-tight hidden sm:inline whitespace-nowrap">myResult</span>
                 </Link>
 
                 <div className="hidden md:flex items-center justify-center gap-5">
@@ -75,6 +93,16 @@ export default function Nav() {
                             <p className='text-xs font-dot hidden md:block text-muted-text'>online</p>
                         </div>
                     </div>
+
+                    <button
+                        type="button"
+                        aria-label="Customize logo style"
+                        title="Customize logo"
+                        onClick={() => setLogoPickerOpen(true)}
+                        className="w-8 h-8 rounded-full border border-border-10 bg-muted-bg flex items-center justify-center cursor-pointer hover:border-accent transition-colors"
+                    >
+                        <i className="ph ph-palette text-lg" />
+                    </button>
 
                     <button
                         type="button"
@@ -108,5 +136,12 @@ export default function Nav() {
                 </div>
             </div>
         </nav>
+        <LogoPickerModal
+            open={logoPickerOpen}
+            onClose={() => setLogoPickerOpen(false)}
+            activeVariant={logoVariant}
+            onSelect={handleSelectLogo}
+        />
+        </>
     )
 }

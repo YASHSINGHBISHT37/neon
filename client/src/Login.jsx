@@ -162,7 +162,10 @@ export default function Login() {
 
             saveSession({
                 enrollmentNo: cloudEntry.enrollmentNo || username,
-                student: cloudEntryToStudentObject(cloudEntry),
+                student: {
+                    ...cloudEntryToStudentObject(cloudEntry),
+                    ...(data.student.gender ? { gender: data.student.gender } : {}),
+                },
                 loggedInAt: Date.now(),
             })
             navigate('/result')
